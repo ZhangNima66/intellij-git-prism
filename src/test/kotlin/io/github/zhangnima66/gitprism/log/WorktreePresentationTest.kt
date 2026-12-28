@@ -43,7 +43,7 @@ class WorktreePresentationTest {
         val ten = linked("/a/task10")
         val codex = linked("/x/a714/app")
         val roots = listOf(ten, main, two, codex)
-        assertEquals(listOf("main", "a714", "task2", "task10"), worktreeChoices(roots).values.toList())
+        assertEquals(listOf("primary", "a714", "task2", "task10"), worktreeChoices(roots).values.toList())
         val styles = worktreeStyles(roots)
         assertEquals(styles, worktreeStyles(roots.reversed()))
         assertEquals(1, styles.getValue(main.path).slot)
@@ -55,7 +55,7 @@ class WorktreePresentationTest {
 
     @Test
     fun `only real primary roots use green even when the palette wraps`() {
-        val roots = (1..30).map { linked("/tmp/$it") } + linked("/tmp/main")
+        val roots = (1..30).map { linked("/tmp/$it") } + linked("/tmp/primary")
         val styles = worktreeStyles(roots + main)
         assertEquals(listOf(main.path), styles.filterValues { it.slot == 1 }.keys.toList())
         assertTrue(worktreeStyles(roots).values.none { it.slot == 1 })
@@ -76,7 +76,7 @@ class WorktreePresentationTest {
 }
 
 class WorktreeColumnTest {
-    private val main = DisplayPath(LocalFilePath("/projects/app", true), "main")
+    private val main = DisplayPath(LocalFilePath("/projects/app", true), "primary")
     private val short = DisplayPath(LocalFilePath("/a714/app", true), "a714")
     private val long = DisplayPath(LocalFilePath("/PM-20261215-房间统计调整", true), "房间统计调整")
     private val all = listOf(main, short, long, LocalFilePath("/lib", true))
@@ -114,11 +114,5 @@ class WorktreeColumnTest {
         assertEquals(path.hashCode(), display.hashCode())
         assertTrue(display.equals(path))
         assertEquals("app", path.name)
-    }
-
-    @Test
-    fun `selection cannot change the dot position and names have a maximum width`() {
-        assertEquals(58, nameColumnWidth(listOf("a714", "main", "房间统计调整"), 100) { it.length * 9 + 4 })
-        assertEquals(100, nameColumnWidth(listOf("main", "x".repeat(200)), 100) { it.length * 10 })
     }
 }

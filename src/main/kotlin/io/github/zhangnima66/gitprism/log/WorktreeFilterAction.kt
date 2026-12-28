@@ -2,100 +2,50 @@ package io.github.zhangnima66.gitprism.log
 
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.Constraints
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Presentation
-import com.intellij.openapi.actionSystem.ex.CustomComponentAction
 import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.project.DumbAwareAction
-import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.util.ui.ColorIcon
-import com.intellij.util.ui.FilterComponent
-import com.intellij.vcs.log.CommitId
-import com.intellij.vcs.log.VcsLogBranchLikeFilter
-import com.intellij.vcs.log.VcsLogFilterCollection
-import com.intellij.vcs.log.VcsLogRootFilter
-import com.intellij.vcs.log.impl.HashImpl
+import com.intellij.vcs.log.VcsLogBundle
 import com.intellij.vcs.log.ui.MainVcsLogUi
-import com.intellij.vcs.log.visible.filters.VcsLogFilterObject
-import git4idea.repo.GitRepositoryManager
+import com.intellij.vcs.log.ui.filter.FileFilterModel
+import com.intellij.vcs.log.ui.filter.VcsLogClassicFilterUi
+import com.intellij.vcs.log.ui.filter.VcsLogPopupComponentAction
 import javax.swing.JComponent
 
-internal class WorktreeFilterAction(
-    private val logUi: MainVcsLogUi,
-    private val column: WorktreeLogColumn,
-) : DumbAwareAction("Worktree"), CustomComponentAction {
-    private val project get() = logUi.logData.project
-    private val selected get() = logUi.filterUi.filters[VcsLogFilterCollection.ROOT_FILTER]?.roots?.singleOrNull()
-
-    private fun select(root: VirtualFile?) {
-        // Read again on click: the branch may have changed since the popup opened.
-        val repo = if (root == null) null else GitRepositoryManager.getInstance(project)
-            .getRepositoryForRootQuick(root) ?: return
-        val filters = logUi.filterUi.filters.withWorktree(root, repo?.currentBranch?.name, repo?.currentRevision)
-        logUi.filterUi.setFilters(filters)
+internal fun installWorktreeFilters(toolbar: DefaultActionGroup, ui: MainVcsLogUi, column: WorktreeLogColumn) {
+    // IDEA 263 exposes the tab's model through a protected getter. Never create a second filter model.
+    val filters = ui.filterUi as? VcsLogClassicFilterUi ?: return
+    val model = try {
+        val getter = VcsLogClassicFilterUi::class.java.getDeclaredMethod("getStructureFilterModel")
+        if (!getter.trySetAccessible()) return
+        getter.invoke(filters) as? FileFilterModel ?: return
+    } catch (e: ReflectiveOperationException) {
+        Logger.getInstance(WorktreePathsPopup::class.java).warn("Git Log root filter model unavailable", e)
+        return
     }
 
-    override fun getActionUpdateThread() = ActionUpdateThread.EDT
+    fun paths() = WorktreePathsPopup(ui.properties, model, column) { column.styles }
 
-    override fun update(e: AnActionEvent) {
-        e.presentation.isEnabledAndVisible = !project.isDisposed && choices().isNotEmpty()
+    // The filter group belongs to this tab. Skip the shared Vcs.Log.Toolbar.Internal group.
+    val group = toolbar.childActionsOrStubs.firstOrNull() as? DefaultActionGroup
+    val title = VcsLogBundle.messagePointer("vcs.log.path.filter.action.text")
+    val original = group?.childActionsOrStubs?.singleOrNull {
+        it is VcsLogPopupComponentAction && it.templateText == title.get()
     }
-
-    override fun actionPerformed(e: AnActionEvent) {
-        createPopup().showInBestPositionFor(e.dataContext)
+    if (original != null) {
+        group.replaceAction(original, object : VcsLogPopupComponentAction(title) {
+            override fun getTargetComponent(e: AnActionEvent) = ui.toolbar
+            override fun createCustomComponent(presentation: Presentation, place: String) = paths().initUi()
+        })
     }
-
-    override fun createCustomComponent(presentation: Presentation, place: String): JComponent {
-        val logger = Logger.getInstance(WorktreeFilterAction::class.java)
-        if (logger.isDebugEnabled) logger.debug("Creating Worktree filter for ${choices().size} roots")
-        return Popup().initUi()
-    }
-
-    private fun choices() = column.styles
-
-    private inner class Popup : FilterComponent({ "Worktree" }) {
-        init {
-            setShowPopupAction {
-                createPopup().showUnderneathOf(this)
-            }
+    toolbar.add(object : VcsLogPopupComponentAction({ "Worktree" }) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabledAndVisible = !column.lifetime.isDisposed && column.styles.isNotEmpty()
         }
-
-        override fun getEmptyFilterValue() = ""
-        override fun getCurrentText() = selected?.let { choices()[it]?.name } ?: emptyFilterValue
-        override fun isValueSelected() = currentText.isNotEmpty()
-        override fun getToolTipText(): String? = selected?.presentableUrl
-        override fun installChangeListener(onChange: Runnable) = logUi.filterUi.addFilterListener { onChange.run() }
-        override fun createResetAction() = Runnable { select(null) }
-    }
-
-    private fun createPopup() = worktreePopup(buildList {
-        add(WorktreeRow("All Worktrees"))
-        val manager = GitRepositoryManager.getInstance(project)
-        for ((root, style) in choices()) {
-            val repo = manager.getRepositoryForRootQuick(root) ?: continue
-            val branch = branchLabel(repo.currentBranch?.name, repo.currentRevision)
-            val icon = ColorIcon(12, WorktreePalette.color(style.slot))
-            add(WorktreeRow(style.name, root, branch, icon, selected == root))
-        }
-    }) { root ->
-        if (!column.lifetime.isDisposed && (root == null || (root.isValid && root in choices()))) select(root)
-    }
-}
-
-internal fun VcsLogFilterCollection.withWorktree(
-    root: VirtualFile?,
-    branch: String? = null,
-    revision: String? = null,
-): VcsLogFilterCollection {
-    // Only selecting a specific worktree replaces the Branch control (branch, revision or range).
-    val retained = filters.filterNot {
-        it is VcsLogRootFilter || (root != null && it is VcsLogBranchLikeFilter)
-    }.toMutableList()
-    if (root != null) {
-        retained += VcsLogFilterObject.fromRoot(root)
-        when {
-            branch != null -> retained += VcsLogFilterObject.fromBranch(branch)
-            revision != null -> retained += VcsLogFilterObject.fromCommit(CommitId(HashImpl.build(revision), root))
-        }
-    }
-    return VcsLogFilterObject.collection(*retained.toTypedArray())
+        override fun getTargetComponent(e: AnActionEvent) = ui.toolbar
+        override fun createCustomComponent(presentation: Presentation, place: String): JComponent =
+            WorktreePopup(ui.logData.project, model, paths()).initUi()
+    }, Constraints.FIRST)
 }

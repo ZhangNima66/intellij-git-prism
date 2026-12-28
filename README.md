@@ -52,7 +52,7 @@ Git Prism syncs linked worktrees reported by Git into IDEA’s **VCS Directory M
 
 <img src="assets/commit-window.png" width="490" alt="Changes grouped by four worktrees with branch labels">
 
-Select a worktree in **Git → Log → Worktree** to follow its checked-out branch. Clearing the worktree filter preserves the branch filter. Git Prism does not create, delete or switch worktrees. [Worktree guide](docs/usage.md#review-worktrees)
+Use **Git → Log → Worktree** to select one or more roots. The selection stays in sync with **Paths → Roots** and preserves the branch filter. Git Prism does not create, delete or switch worktrees. [Worktree guide](docs/usage.md#review-worktrees)
 
 ## Draft a commit message with AI (optional)
 

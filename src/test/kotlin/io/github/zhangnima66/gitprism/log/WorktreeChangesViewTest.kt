@@ -18,9 +18,9 @@ import kotlin.test.*
 class WorktreeChangesViewTest {
     private val primary = LightVirtualFile("app")
     private val linked = LightVirtualFile("a714")
-    private val other = LightVirtualFile("main")
+    private val other = LightVirtualFile("primary")
     private val styles = linkedMapOf<VirtualFile, WorktreeStyle>(
-        primary to WorktreeStyle("main", 1), linked to WorktreeStyle("a714", 3),
+        primary to WorktreeStyle("primary", 1), linked to WorktreeStyle("a714", 3),
     )
 
     private fun node(root: VirtualFile): RepositoryChangesBrowserNode {
@@ -101,7 +101,7 @@ class WorktreeChangesViewTest {
         )) {
             val row = SimpleColoredComponent()
             val count = SimpleTextAttributes.GRAYED_ATTRIBUTES
-            row.append("main ", SimpleTextAttributes.REGULAR_ATTRIBUTES)
+            row.append("primary ", SimpleTextAttributes.REGULAR_ATTRIBUTES)
             row.append("9 files", count)
             row.append(" ")
             row.append(" refactor/分支 ", SimpleTextAttributes(Color.GRAY, text, null, SimpleTextAttributes.STYLE_OPAQUE))
@@ -109,7 +109,7 @@ class WorktreeChangesViewTest {
 
             styleBranchLabel(row, text, background)
 
-            assertEquals("main 9 files  refactor/分支 ", row.getCharSequence(false).toString())
+            assertEquals("primary 9 files  refactor/分支 ", row.getCharSequence(false).toString())
             assertEquals("refactor/分支", row.toolTipText)
             val files = row.iterator(1)
             assertEquals("9 files", files.next())
@@ -129,7 +129,7 @@ class WorktreeChangesViewTest {
     fun rowsWithoutBranchKeepTheirCountStyle() {
         val row = SimpleColoredComponent()
         val count = SimpleTextAttributes.GRAYED_ATTRIBUTES
-        row.append("main ", SimpleTextAttributes.REGULAR_ATTRIBUTES)
+        row.append("primary ", SimpleTextAttributes.REGULAR_ATTRIBUTES)
         row.append("9 files", count)
         styleBranchLabel(row, Color.BLACK, Color.WHITE)
         val files = row.iterator(1)

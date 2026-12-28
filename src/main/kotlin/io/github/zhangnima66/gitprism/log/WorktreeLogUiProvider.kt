@@ -2,7 +2,6 @@ package io.github.zhangnima66.gitprism.log
 
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionToolbar
-import com.intellij.openapi.actionSystem.Constraints
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
@@ -49,7 +48,7 @@ class WorktreeLogUiProvider(private val project: Project) : CustomVcsLogUiFactor
                 if (group != null) {
                     val column = WorktreeLogColumn(ui, logData, manager.colorManager)
                     column.install()
-                    group.add(WorktreeFilterAction(ui, column), Constraints.FIRST)
+                    installWorktreeFilters(group, ui, column)
                 } else {
                     Logger.getInstance(WorktreeLogUiProvider::class.java).warn("Git Log filter toolbar unavailable")
                 }

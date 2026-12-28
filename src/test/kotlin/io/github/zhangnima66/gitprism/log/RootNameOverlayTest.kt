@@ -14,7 +14,7 @@ class RootNameOverlayTest {
     private val linked = LightVirtualFile("linked")
     private val other = LightVirtualFile("other")
     private val original = mapOf<VirtualFile, String>(primary to "app", linked to "Users/.../app", other to "lib")
-    private val aliases = mapOf<VirtualFile, String>(primary to "main", linked to "a714")
+    private val aliases = mapOf<VirtualFile, String>(primary to "primary", linked to "a714")
     private class Holder(@Volatile var myMappedRootShortNames: Map<VirtualFile, String>)
     private class Manager(val mappingsHolder: Holder)
     private val holder = Holder(original)
@@ -34,12 +34,12 @@ class RootNameOverlayTest {
     }
 
     @Test
-    fun `an unrelated repository named main keeps its name without creating duplicate labels`() {
-        val native = original + (other to "main")
+    fun `an unrelated repository named primary keeps its name without creating duplicate labels`() {
+        val native = original + (other to "primary")
         holder.myMappedRootShortNames = native
         assertTrue(overlay.apply(aliases))
         val active = holder.myMappedRootShortNames
-        assertEquals("main", active[other])
+        assertEquals("primary", active[other])
         assertEquals("a714", active[linked])
         assertEquals(active.size, active.values.distinct().size)
         assertFalse(overlay.apply(aliases))

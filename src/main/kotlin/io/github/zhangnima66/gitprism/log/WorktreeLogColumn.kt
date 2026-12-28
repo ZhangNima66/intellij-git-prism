@@ -2,6 +2,7 @@ package io.github.zhangnima66.gitprism.log
 
 import com.intellij.dvcs.repo.VcsRepositoryManager
 import com.intellij.dvcs.repo.VcsRepositoryMappingListener
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.FilePath
@@ -75,6 +76,8 @@ internal class WorktreeLogColumn(
         ui.filterUi.filters[VcsLogFilterCollection.ROOT_FILTER]?.roots?.singleOrNull()?.path
 
     fun install() {
+        val colors = LogRootColors.acquire(native)
+        if (colors != null) Disposer.register(lifetime, Disposable { colors.release() })
         val column = ui.table.rootColumn
         val original = column.cellRenderer
         val renderer = if (original !is RootCellRenderer) null else try {
@@ -91,6 +94,7 @@ internal class WorktreeLogColumn(
         fun refresh() {
             styles = worktreeStyles(data.project, data.logProviders.keys)
             slots = styles.entries.associate { it.key.path to it.value.slot }
+            colors?.apply(slots)
             val names = styles.entries.associate { it.key.path to it.value.name }
             paths = native.paths.mapNotNull { path ->
                 names[path.path]?.let { path.path to DisplayPath(path, it) }
@@ -123,6 +127,9 @@ internal class WorktreeLogColumn(
     // IDEA checks root count before measuring labels. A filtered multi-root log still needs its stripe.
     override fun hasMultiplePaths() = native.hasMultiplePaths()
     override fun getPaths() = pathsForWidth(native.paths.map(::display), selectedPath)
+    override fun getRootColor(root: VirtualFile): Color =
+        styles[root]?.let { WorktreePalette.color(it.slot) } ?: native.getRootColor(root)
+
     override fun getPathColor(path: FilePath, colorSpace: String): Color =
         slots[path.path]?.let { WorktreePalette.color(it, colorSpace == VcsLogColorManagerFactory.ROOT_OPENED_STATE) }
             ?: native.getPathColor(path, colorSpace)

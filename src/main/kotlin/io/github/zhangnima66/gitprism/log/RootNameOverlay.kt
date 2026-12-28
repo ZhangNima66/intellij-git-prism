@@ -29,7 +29,7 @@ internal class RootNameOverlay private constructor(
         val rebuilt = installed != null && current !== installed
         if (rebuilt) forget()
         val native = original ?: current
-        // A project can also contain unrelated VCS roots, including one literally named "main".
+        // A project can also contain unrelated VCS roots, including one literally named "primary".
         val taken = native.filterKeys { it !in aliases }.mapTo(mutableSetOf()) { (root, name) -> name ?: root.name }
         val changes = aliases.filterKeys { it in native }.mapValues { (root, alias) ->
             var label = alias

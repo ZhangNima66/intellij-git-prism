@@ -56,12 +56,12 @@ private data class Choice(val path: Path, val alias: Path, val primary: Boolean 
     }
 
     fun names(singleRepo: Boolean): List<String> {
-        if (primary && singleRepo) return listOf("main")
+        if (primary && singleRepo) return listOf("primary")
         return buildList {
             addAll(shortNames)
             for (start in alias.nameCount - 1 downTo 0) {
                 val suffix = alias.subpath(start, alias.nameCount)
-                add(if (primary) "$suffix · main" else suffix.toString())
+                add(if (primary) "$suffix · primary" else suffix.toString())
             }
             add(path.toString()) // Final fallback is unique because roots are deduplicated by path.
         }

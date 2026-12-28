@@ -52,7 +52,7 @@ Git Prism 自动将 Git 报告的关联工作树同步到 IDEA 的 **VCS Directo
 
 <img src="assets/commit-window.png" width="490" alt="Changes 按四个工作树分组并显示当前分支标签">
 
-在 **Git → Log → Worktree** 选择工作树，分支筛选会跟随切换。清除工作树筛选会保留当前分支条件。插件不会创建、删除或切换工作树。[多工作树操作说明](docs/usage.zh.md#多工作树变更)
+在 **Git → Log → Worktree** 勾选一个或多个工作树。勾选状态与 **Paths → Roots** 同步，保留当前分支筛选条件。插件不会创建、删除或切换工作树。[多工作树操作说明](docs/usage.zh.md#多工作树变更)
 
 ## 用 AI 起草提交信息（可选）
 

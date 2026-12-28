@@ -1,80 +1,75 @@
 package io.github.zhangnima66.gitprism.log
 
+import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.ToggleAction
+import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.openapi.vcs.FilePath
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
-import com.intellij.vcs.log.VcsLogFilterCollection.BRANCH_FILTER
-import com.intellij.vcs.log.VcsLogFilterCollection.DATE_FILTER
-import com.intellij.vcs.log.VcsLogFilterCollection.RANGE_FILTER
-import com.intellij.vcs.log.VcsLogFilterCollection.REVISION_FILTER
-import com.intellij.vcs.log.VcsLogFilterCollection.ROOT_FILTER
-import com.intellij.vcs.log.VcsLogFilterCollection.TEXT_FILTER
+import com.intellij.vcs.log.impl.MainVcsLogUiProperties
+import com.intellij.vcs.log.ui.VcsLogColorManager
+import com.intellij.vcs.log.ui.filter.FileFilterModel
 import com.intellij.vcs.log.visible.filters.VcsLogFilterObject
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertSame
-import kotlin.test.assertTrue
+import java.awt.Color
+import java.lang.reflect.Proxy
+import kotlin.test.*
 
 class WorktreeFilterTest {
-    private val primary = LightVirtualFile("primary")
-    private val linked = LightVirtualFile("linked")
-    private val dates = VcsLogFilterObject.fromDates(100L, 200L)
-    private val text = VcsLogFilterObject.fromPattern("fix", false, false)
-    private val initial = VcsLogFilterObject.collection(
-        VcsLogFilterObject.fromBranch("test"), VcsLogFilterObject.fromRoot(primary), dates, text,
+    private val primary = LightVirtualFile("z-app")
+    private val linked = LightVirtualFile("a-task")
+    private val other = LightVirtualFile("lib")
+    private val styles = linkedMapOf<VirtualFile, WorktreeStyle>(
+        primary to WorktreeStyle("primary", 1), linked to WorktreeStyle("task", 5),
     )
+    private val properties = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(MainVcsLogUiProperties::class.java)) { _, method, _ ->
+        when (method.name) {
+            "getRecentlyFilteredGroups" -> emptyList<List<String>>()
+            "getFilterValues", "saveFilterValues" -> null
+            else -> error(method.name)
+        }
+    } as MainVcsLogUiProperties
+    private val colors = object : VcsLogColorManager {
+        override fun getPaths() = emptyList<FilePath>()
+        override fun hasMultiplePaths() = true
+        override fun getPathColor(path: FilePath, colorSpace: String) = Color.GRAY
+        override fun getRootColor(root: VirtualFile) = styles[root]?.let { WorktreePalette.color(it.slot) } ?: Color.GRAY
+    }
+    private val model = FileFilterModel(setOf(primary, linked, other), properties, null)
+    private fun popup() = WorktreePathsPopup(properties, model, colors) { styles }
 
     @Test
-    fun `selection follows checked out branch without mutating another tab`() {
-        val selected = initial.withWorktree(linked, "feat/room", null)
-        assertEquals(listOf("feat/room"), selected[BRANCH_FILTER]?.textPresentation?.toList())
-        assertEquals(linked, selected[ROOT_FILTER]?.roots?.single())
-        assertSame(dates, selected[DATE_FILTER])
-        assertSame(text, selected[TEXT_FILTER])
-        assertTrue(initial[BRANCH_FILTER]!!.matches("test"))
-        assertEquals(primary, initial[ROOT_FILTER]?.roots?.single())
-        val back = selected.withWorktree(primary, "test", null)
-        assertTrue(back[BRANCH_FILTER]!!.matches("test"))
+    fun `paths keeps native file actions and puts aliases in worktree order without moving unrelated roots`() {
+        val group = popup().createActionGroup() as DefaultActionGroup
+        val children = group.childActionsOrStubs
+        assertTrue(children.size > 2)
+        val roots = children.filterIsInstance<DefaultActionGroup>().single { it.childrenCount == 3 }
+        assertEquals(listOf("primary", "lib", "task"), roots.childActionsOrStubs.map { it.templateText })
     }
 
     @Test
-    fun `detached revision replaces ranges and is removed on next selection`() {
-        val hash = "1234567890abcdef1234567890abcdef12345678"
-        val range = VcsLogFilterObject.collection(VcsLogFilterObject.fromRange("old", "new"))
-        val detached = range.withWorktree(linked, null, hash)
-        assertNull(detached[RANGE_FILTER])
-        assertNull(detached[BRANCH_FILTER])
-        val head = detached[REVISION_FILTER]!!.heads.single()
-        assertEquals(linked, head.root)
-        assertEquals(hash, head.hash.asString())
-        assertNull(detached.withWorktree(primary, "test", null)[REVISION_FILTER])
-        assertSame(detached[REVISION_FILTER], detached.withWorktree(null)[REVISION_FILTER])
+    fun `worktree popup keeps the native toggle actions and shows the checked out branch`() {
+        val paths = popup()
+        val worktrees = paths.rootActions { if (it == primary) "main" else null } as DefaultActionGroup
+        val actions = worktrees.childActionsOrStubs.map { it as ToggleAction }
+        assertEquals(listOf("primary", "lib", "task"), actions.map { it.templateText })
+        assertEquals("main", actions.first().templatePresentation.getClientProperty(ActionUtil.SECONDARY_TEXT))
+        assertTrue(actions.first().synonyms.any { it.get() == "main" })
+        assertNull(actions[1].templatePresentation.getClientProperty(ActionUtil.SECONDARY_TEXT))
     }
 
     @Test
-    fun `clear removes only the root and preserves the current branch dates and search`() {
-        val cleared = initial.withWorktree(null)
-        assertSame(initial[BRANCH_FILTER], cleared[BRANCH_FILTER])
-        assertNull(cleared[ROOT_FILTER])
-        assertSame(dates, cleared[DATE_FILTER])
-        assertSame(text, cleared[TEXT_FILTER])
-    }
-
-    @Test
-    fun `clear preserves a branch supplied by the worktree and a manually selected range`() {
-        val selected = initial.withWorktree(linked, "feat/room")
-        assertSame(selected[BRANCH_FILTER], selected.withWorktree(null)[BRANCH_FILTER])
-        val range = VcsLogFilterObject.fromRange("old", "new")
-        val manual = VcsLogFilterObject.collection(range, VcsLogFilterObject.fromRoot(linked))
-        val cleared = manual.withWorktree(null)
-        assertSame(range, cleared[RANGE_FILTER])
-        assertNull(cleared[ROOT_FILTER])
-    }
-
-    @Test
-    fun `empty worktree cannot inherit a stale branch`() {
-        val selected = initial.withWorktree(linked, null, null)
-        assertNull(selected[BRANCH_FILTER])
-        assertNull(selected[REVISION_FILTER])
-        assertEquals(linked, selected[ROOT_FILTER]?.roots?.single())
+    fun `toolbar names selected worktrees and distinguishes explicit empty from all and reset`() {
+        val paths = popup()
+        fun text(vararg roots: VirtualFile) = paths.getText(
+            VcsLogFilterObject.collection(VcsLogFilterObject.fromRoots(roots.toList())),
+        )
+        assertEquals("primary +1", text(linked, primary))
+        assertEquals("primary", text(primary))
+        assertEquals("lib", text(other))
+        val none = text()
+        assertTrue(none.isNotBlank())
+        assertNotEquals(none, text(primary, linked, other))
+        assertNotEquals(none, paths.currentText)
+        assertEquals(paths.emptyFilterValue, paths.currentText)
     }
 }

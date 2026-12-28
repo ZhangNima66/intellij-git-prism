@@ -63,16 +63,18 @@ Git Prism leaves closed projects untouched. To clean up mappings from older vers
 
 ## Git Log filter
 
-When two or more mapped worktrees share a repository, **Worktree** appears before **Branch** in Git → Log. Selecting a worktree sets the native Paths root filter and Branch to its checked-out branch. Detached HEAD uses the current revision. An empty repository filters by root alone. You can still adjust Branch manually. The Worktree × button and **All Worktrees** clear only the root filter. The current branch, revision or range stays selected, along with user, date and text filters. These actions apply only to the current tab and do not switch branches or change the Commit window.
+When two or more mapped worktrees share a repository, **Worktree** appears before **Branch** in Git → Log. It lists the same roots as **Paths → Roots** and shares the selection in the current tab. Each worktree shows its checked-out branch or short detached HEAD revision.
 
-Check marks, worktree names, separators and branches have separate aligned columns.
+- Click a row to toggle its rounded checkbox. Hold ⌘ (Ctrl on Windows and Linux) and click to show only that root.
+- Uncheck every root to show **No roots** and an empty log. Click **×** to restore all roots.
+- Selecting roots replaces any file or folder filter in Paths. Branch, user, date and search filters stay in place. Choose **HEAD** in Branch to follow each worktree’s current checkout.
 
 ## Names, colors and order
 
-- The primary worktree (`main`) comes first in green. Other worktrees follow in natural display-name order, with `task2` before `task10`. Linked roots use path-based colors with collision resolution. Colors repeat beyond 12 linked roots.
+- The primary worktree (`primary`) comes first in green. Other worktrees follow in natural display-name order, with `task2` before `task10`. Linked roots use path-based colors with collision resolution. Colors repeat beyond 12 linked roots.
 - When **Commit → Changes** is grouped by repository, worktree colors and order match the branch popup. The current branch appears in a rounded label with muted text that adapts to the theme and row selection. The plugin keeps the current grouping settings and the positions of unrelated repositories.
 - A same-name worktree such as `a714/demo` uses its parent name. Dated labels like `PM-20261215-shipping` shorten to `shipping`. Duplicate labels regain the date, original name and parent directories as needed. Real paths and branch names stay unchanged.
-- The Git Log root column uses the same labels and colors, with native tooltips. The expanded column fits the selected short name or the longest name in All Worktrees. Both modes split the available padding evenly between the two sides, keeping all rows left-aligned. Branch popup rows, Recent, Local and Remote group titles and the Git Log branch sidebar also use short names. Other views that read IDEA's root names may show them too.
+- The Git Log root column, Worktree and Paths → Roots use the same short names and colors. The file tree and commit details on the right use matching colors. The expanded column fits a single selected worktree’s name or the longest name when multiple roots are visible. Both modes split the available padding evenly between the two sides, keeping all rows left-aligned. Branch popup rows, Recent, Local and Remote group titles and the Git Log branch sidebar also use short names. Other views that read IDEA's root names may show them too.
 
 ## Open a worktree
 

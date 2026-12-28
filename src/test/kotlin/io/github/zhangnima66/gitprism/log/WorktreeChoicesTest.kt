@@ -21,12 +21,12 @@ class WorktreeChoicesTest {
     }
 
     @Test
-    fun `main is first and duplicate project names use parent directory`() {
+    fun `primary is first and duplicate project names use parent directory`() {
         val codex = linked("/.codex/worktrees/a714/app")
         val task = linked("/.claude/worktrees/feature")
         val choices = worktreeChoices(listOf(codex, task, main))
         assertEquals(repo, choices.keys.first())
-        assertEquals("main", choices[repo])
+        assertEquals("primary", choices[repo])
         assertEquals("a714", choices[codex.path])
         assertEquals("feature", choices[task.path])
     }
@@ -44,15 +44,18 @@ class WorktreeChoicesTest {
         val roots = listOf(main, linked("/a/app"), second, linked("/b/app").copy(commonDir = second.commonDir), unrelated)
         val choices = worktreeChoices(roots)
         assertEquals(4, choices.values.toSet().size)
+        assertTrue(choices.getValue(repo).endsWith(" · primary"))
+        assertTrue(choices.getValue(second.path).endsWith(" · primary"))
         assertTrue(unrelated.path !in choices)
     }
 
     @Test
     fun `a generated parent alias cannot shadow another worktree or the primary`() {
-        val roots = listOf(main, linked("/x/feature/app"), linked("/x/feature"), linked("/y/main"))
+        val roots = listOf(main, linked("/x/feature/app"), linked("/x/feature"), linked("/y/primary"), linked("/y/main"))
         val choices = worktreeChoices(roots)
         assertEquals(roots.size, choices.values.toSet().size)
-        assertEquals("main", choices[repo])
+        assertEquals("main", choices[Path.of("/y/main")])
+        assertEquals("primary", choices[repo])
     }
 
     @Test
