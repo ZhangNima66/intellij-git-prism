@@ -4,9 +4,9 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.NaturalComparator
 import com.intellij.openapi.vfs.VirtualFile
 import git4idea.repo.GitRepositoryManager
-import io.github.zhangnima66.gitprism.git.GitLinkedWorktreeValidator
 import io.github.zhangnima66.gitprism.git.GitRootClassification
 import io.github.zhangnima66.gitprism.git.GitRootKind
+import io.github.zhangnima66.gitprism.git.GitWorktreeRootClassifier
 import java.nio.file.Path
 
 /** Only roots sharing Git metadata belong in this selector. Paths, never labels, identify a root. */
@@ -105,12 +105,7 @@ internal fun worktreeStyles(project: Project, candidates: Collection<VirtualFile
         val files = manager.getRepositoryForRootQuick(root)?.repositoryFiles ?: return@mapNotNull null
         val common = files.commonGitDir.toNioPath()
         val gitDir = files.worktreeGitDir.toNioPath()
-        val kind = when {
-            gitDir == common -> GitRootKind.PRIMARY
-            gitDir.parent?.parent == common && GitLinkedWorktreeValidator.isWorktreeGitDirTarget(gitDir) ->
-                GitRootKind.LINKED
-            else -> return@mapNotNull null
-        }
+        val kind = GitWorktreeRootClassifier.classifyResolved(gitDir, common) ?: return@mapNotNull null
         GitRootClassification(path, kind, common)
     }
     return worktreeStyles(classifications).mapKeys { roots.getValue(it.key) }

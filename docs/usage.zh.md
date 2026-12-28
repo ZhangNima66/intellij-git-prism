@@ -57,6 +57,10 @@ Git Prism 使用独立 ID `io.github.zhangnima66.gitprism`。请先停用 Worktr
 
 创建或删除 linked worktree 会自动触发同步，无需重启 IDEA。等待 `.git/worktrees` 目录出现时，插件会忽略 `.git` 下其他文件和目录的创建事件。
 
+正常关闭项目或退出 IDEA 时，Git Prism 会在项目保存前移除 Git4Idea 已识别的关联工作树映射。禁用或卸载插件也会清理当前打开的项目。**手动添加的关联工作树映射也会移除**。工作目录、分支和代码都保留。插件启用时重新打开项目，会再次扫描并注册关联工作树。
+
+插件不会扫描已关闭项目的配置文件。旧版本留下的映射可在插件启用时重新打开项目并正常关闭来清理。异常退出或尚未识别的目录仍可能留下映射，可在 Settings → Version Control → Directory Mappings 中检查。
+
 ## Git Log 过滤
 
 在 Git → Log 中，同一仓库有多个已映射工作区时，搜索框与 Branch 之间会出现 Worktree。选择工作区时，Branch 同步到该工作区当前检出的分支。游离 HEAD 使用当前提交，空仓库只按目录筛选。之后仍可手动调整 Branch。点击 Worktree 的 × 或 All Worktrees 只清除工作区筛选，保留 Branch 当前的分支、提交或范围，以及用户、日期和搜索文本。该操作仅改变当前日志标签页的范围，不会切换分支或修改 Commit 窗口。

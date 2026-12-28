@@ -57,6 +57,10 @@ With no changes checked, right-click is still available and left-click generatio
 
 Creating or removing a linked worktree triggers synchronization automatically. Restarting IDEA is not required. While waiting for `.git/worktrees`, the plugin ignores creation events for other files and directories under `.git`.
 
+When you close a project or quit IDEA normally, Git Prism removes mappings for linked worktrees recognized by Git4Idea before IDEA saves the project. Disabling or uninstalling the plugin also cleans up open projects. **This includes linked worktree mappings you added manually.** Your directories, branches and files stay intact. Reopening the project with Git Prism enabled registers linked worktrees again.
+
+Git Prism leaves closed projects untouched. To clean up mappings from older versions, reopen the project with Git Prism enabled and close it normally. After an unexpected exit or if Git4Idea has not recognized a directory, check Settings → Version Control → Directory Mappings for remaining entries.
+
 ## Git Log filter
 
 When two or more mapped worktrees share a repository, **Worktree** appears before **Branch** in Git → Log. Selecting a worktree sets the native Paths root filter and Branch to its checked-out branch. Detached HEAD uses the current revision. An empty repository filters by root alone. You can still adjust Branch manually. The Worktree × button and **All Worktrees** clear only the root filter. The current branch, revision or range stays selected, along with user, date and text filters. These actions apply only to the current tab and do not switch branches or change the Commit window.

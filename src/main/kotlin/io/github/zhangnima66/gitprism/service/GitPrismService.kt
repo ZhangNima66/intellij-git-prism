@@ -1,28 +1,36 @@
 package io.github.zhangnima66.gitprism.service
 
+import com.intellij.ide.plugins.DynamicPluginListener
+import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectCloseListener
 import com.intellij.openapi.startup.StartupActivity
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsMappingListener
 import com.intellij.openapi.vfs.LocalFileSystem
+import git4idea.repo.GitRepositoryManager
 import io.github.zhangnima66.gitprism.blame.InlineBlameService
 import io.github.zhangnima66.gitprism.branch.MergedBranchService
 import io.github.zhangnima66.gitprism.git.GitRepositoryScanner
+import io.github.zhangnima66.gitprism.git.GitRootKind
+import io.github.zhangnima66.gitprism.git.GitWorktreeRootClassifier
 import io.github.zhangnima66.gitprism.git.IntellijGitCommandRunner
 import io.github.zhangnima66.gitprism.log.WorktreeRootNames
 import io.github.zhangnima66.gitprism.sync.SyncScheduler
+import io.github.zhangnima66.gitprism.sync.WorktreeMappingLifecycle
 import io.github.zhangnima66.gitprism.sync.WorktreeSynchronizationEngine
 import io.github.zhangnima66.gitprism.vcs.ProjectLevelGitRootProvider
 import io.github.zhangnima66.gitprism.vcs.ProjectLevelVcsMappingStore
 import io.github.zhangnima66.gitprism.watch.WorktreeWatcher
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.TimeUnit
 
 class GitPrismService(private val project: Project) : Disposable {
     private val logger = Logger.getInstance(GitPrismService::class.java)
@@ -32,6 +40,16 @@ class GitPrismService(private val project: Project) : Disposable {
     private var watcher: WorktreeWatcher? = null
     private var syncExecutor: ScheduledExecutorService? = null
     private var watchExecutor: ExecutorService? = null
+    private val mappingStore = ProjectLevelVcsMappingStore(project)
+    private val lifecycle = WorktreeMappingLifecycle(mappingStore) {
+        GitRepositoryManager.getInstance(project).repositories.mapNotNullTo(mutableSetOf()) { repository ->
+            val files = repository.repositoryFiles
+            val kind = GitWorktreeRootClassifier.classifyResolved(
+                files.worktreeGitDir.toNioPath(), files.commonGitDir.toNioPath(),
+            )
+            if (kind == GitRootKind.LINKED) repository.root.toNioPath() else null
+        }
+    }
 
     // 抑制自身写入触发的 directoryMappingChanged 回环。
     // 安全前提：setDirectoryMappings 同步投递事件，flag 窗口完整覆盖事件到达。
@@ -55,17 +73,17 @@ class GitPrismService(private val project: Project) : Disposable {
             watchExecutor = watchExec
 
             val engine = WorktreeSynchronizationEngine(
-                mappingStore = ProjectLevelVcsMappingStore(project),
+                mappingStore = mappingStore,
                 discoverGitRoots = ProjectLevelGitRootProvider(project)::getRoots,
                 scanRepositories = scanner::scan,
                 runOnEdt = ::runOnEdt,
-                isDisposed = { project.isDisposed || synchronized(lock) { !started } },
+                isDisposed = { project.isDisposed || !isStarted() },
                 onApplyStateChanged = { applyingMappings = it },
                 prepareNewRoot = { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(it) },
             )
             val w = WorktreeWatcher(watchExec, ::scheduleSync)
             watcher = w
-            Disposer.register(project, w)
+            Disposer.register(this, w)
             syncScheduler = SyncScheduler(syncExec, engine::synchronize, w)
 
             project.messageBus.connect(this).subscribe(
@@ -74,6 +92,7 @@ class GitPrismService(private val project: Project) : Disposable {
             )
         }
 
+        listenForShutdown()
         startWatcherSafely()
         ProjectLevelVcsManager.getInstance(project).runAfterInitialization {
             scheduleSyncNow()
@@ -94,7 +113,45 @@ class GitPrismService(private val project: Project) : Disposable {
         syncScheduler?.requestSync(0)
     }
 
-    private fun isStarted(): Boolean = synchronized(lock) { started }
+    private fun isStarted(): Boolean = synchronized(lock) { started && !lifecycle.paused }
+
+    private fun listenForShutdown() {
+        val app = ApplicationManager.getApplication()
+        val connection = app.messageBus.connect(this)
+        connection.subscribe(ProjectCloseListener.TOPIC, object : ProjectCloseListener {
+            override fun projectClosingBeforeSave(project: Project) {
+                if (project !== this@GitPrismService.project) return
+                cleanOnEdt {
+                    // If saving fails and the user cancels closing, resume after the modal dialog.
+                    app.invokeLater({
+                        if (project.isOpen && !project.isDisposed) {
+                            lifecycle.closeCancelled()
+                            scheduleSyncNow()
+                        }
+                    }, ModalityState.nonModal())
+                    lifecycle.beforeProjectClose()
+                }
+            }
+        })
+        connection.subscribe(DynamicPluginListener.TOPIC, object : DynamicPluginListener {
+            override fun beforePluginUnload(pluginDescriptor: IdeaPluginDescriptor, isUpdate: Boolean) {
+                cleanOnEdt { lifecycle.beforePluginUnload(pluginDescriptor.pluginId.idString, isUpdate) }
+            }
+        })
+    }
+
+    private fun cleanOnEdt(action: () -> Unit) {
+        runOnEdt {
+            if (project.isDisposed) return@runOnEdt
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warn("Could not remove linked worktree mappings before shutdown", e)
+            }
+        }
+    }
 
     private fun startWatcherSafely() {
         try {
@@ -128,12 +185,6 @@ class GitPrismService(private val project: Project) : Disposable {
         syncExec?.shutdownNow()
         watchExec?.shutdownNow()
         applyingMappings = false
-        try {
-            syncExec?.awaitTermination(2, TimeUnit.SECONDS)
-            watchExec?.awaitTermination(2, TimeUnit.SECONDS)
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-        }
     }
 }
 
