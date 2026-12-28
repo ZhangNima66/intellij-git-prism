@@ -14,7 +14,7 @@ plugins {
 }
 
 group = "io.github.zhangnima66.gitprism"
-version = "0.11.1"
+version = "0.11.2"
 
 val prismHome = file(System.getProperty("user.home")).resolve(".config/git-prism")
 val localRepository = providers.environmentVariable("GIT_PRISM_REPOSITORY_DIR").orNull?.let { file(it) }

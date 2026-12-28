@@ -2,6 +2,11 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [GitHub Releases](https://github.com/ZhangNima66/intellij-git-prism/releases)
 
+## 0.11.2
+
+- Git Prism now clears recognized linked worktree mappings when you close a project, quit IDEA, or disable or uninstall the plugin. This includes mappings added manually. Worktree files and branches stay intact.
+- 正常关闭项目、退出 IDEA、禁用或卸载插件时，自动清理已识别的关联工作树映射，包括手动添加的映射。保留工作目录、文件和分支。
+
 ## 0.11.1
 
 - Added a local IDEA plugin repository for signed builds. The build verifies the signature, copies the ZIP and atomically replaces the update index. [Setup guide](docs/local-publishing.md#local-signing-and-updates)
