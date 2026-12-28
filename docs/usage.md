@@ -1,0 +1,79 @@
+# Git Prism user guide
+
+[Back to README](../README.md) · [简体中文](usage.zh.md)
+
+## Migrating from Worktree Lens
+
+Git Prism has its own plugin ID, `io.github.zhangnima66.gitprism`. Disable Worktree Lens before installing Git Prism so only one synchronizer manages the project. Keep the previous settings file and Password Safe entries.
+
+When AI Commit first loads without Git Prism settings, it imports profiles, selection and language from the local Worktree Lens build. Imported profiles read their previous keys on demand. Applying edits for the first time copies retained keys into Git Prism. Clearing or replacing a key leaves the original credential intact. Git hints and submenu expansion preferences inherit previous values until changed.
+
+## Inspect deleted lines
+
+1. Right-click a line number in a local Git file and choose **Annotate with Git Blame (Include Deleted Lines)**. Only the current mode is checked. Choose **Annotate with Git Blame** to switch to standard blame, or click the checked mode to close annotations. Standard blame does not query deletions.
+2. Click a marker such as `−2` to reveal the two deleted lines. The blue annotation beside the controls identifies the deletion commit. Each red annotation identifies the last change to that line before deletion. Hover and move into the tooltip to select and copy text. Click the hash or the annotation to open Git Log. Right-click the annotation to show the diff, open Git Log or copy the hash. Shift-click for the diff or use ⌘-click or Ctrl-click to copy the hash.
+3. Located blocks expand in full with no fixed line limit. Click to place the caret, drag to select and copy code in the read-only preview. Click a line to see inline blame if enabled. Use `1/2 ›` to cycle through deletions at the same location.
+4. Right-click the annotations and choose **Deleted Lines History…** or click **全部记录** to search loaded records, inspect deletions with uncertain locations or load older changes. Click **收起** or the same marker to collapse. Closing Annotate removes the deletion markers as well.
+
+Each page covers up to 20 non-merge changes to the current path in HEAD history. Only pure deletions are shown. Blank-only changes, imports and replacements are skipped. A move can still appear as a deletion. History stops at file creation or a rename. Changes made only in a merge commit are excluded.
+
+Locations are inferred from nearby code in the current document, including unsaved edits. Repetition, refactoring and restored code can affect accuracy. Ambiguous records stay in the history list. Expanding a deletion leaves file contents and line numbers intact.
+
+## Inline blame and merged branches
+
+Both hints are on by default, including in single-repository projects. Toggle them independently for all projects in **Settings → Tools → Git Prism → Git 提示**.
+
+- **Inline blame** shows the author, time and commit subject at the end of the current line. Dates follow your local calendar, displayed as `Today 14:32`, `Yesterday 16:20` or `2025-03-19`. Modified lines show `You • Uncommitted changes`. Scroll horizontally to read the hint on long lines. Labels are capped at 120 characters.
+  Queries include unsaved edits and run after a 60 ms pause when moving between lines or a 300 ms pause after editing. The last 100 lines viewed in the active file are cached in memory. Hits appear immediately. Switching files, editing the document or changing HEAD invalidates the cache.
+- **Merged branches** have a small gray merge icon after their local branch names in the Git Log sidebar and the top Git branches popup, including Recent. Hover over a row to see the base. The plugin uses the local snapshot of `origin/master` and falls back to local `master` only if that ref is missing. It never fetches or pulls for these hints. A fetch in the IDE or terminal updates the markers once the IDE detects the change.
+
+A marker requires the branch tip to be reachable from the base in every repository represented by the row. The plugin skips `master` itself, remote branches, tags and unknown states. Squash merges and cherry-picks may incorporate the changes without preserving the original commits, so those branches may remain unmarked.
+
+## AI commit messages (optional)
+
+1. Open **Settings → Tools → Git Prism → AI Commit**. Select OpenAI (GPT-6.3 Astra, GPT-6.2 Sol or GPT-6 Luna) or DeepSeek (Flash or V4 Pro), then choose a model and reasoning effort. The default omits reasoning parameters. Switching models or protocols resets unsupported effort levels to the default.
+2. Use the official URL or select a gateway protocol and enter its API prefix (such as `https://relay.example.com/v1`) or full endpoint. Remote services require HTTPS. Localhost also accepts HTTP. IDEA Password Safe stores keys separately by profile and endpoint. Leave the key blank to reuse the saved credential for that profile and endpoint.
+   Selecting and saving a preset works offline. **Test Connection** sends a short fixed prompt with the selected model and effort. Gateways must accept the preset model IDs. Existing custom model IDs remain usable until you switch to a preset.
+3. Check changes in the native **Commit** window and click the sparkle button next to the message. A Conventional Commits draft streams into the editor. Chinese is the default language. Review and edit the draft, then commit or push through IDEA.
+
+Add, duplicate, rename or delete profiles at the top of Settings. Edits and connection tests do not save automatically. Click **Apply** or **OK** to save all changes and activate the selected profile across all projects, including after restart. The commit language is global. Existing settings become the default profile on upgrade. Copies inherit the key for the same endpoint and keep independent credentials after saving. Enter a new key when changing endpoints. Applying a deletion also removes that profile’s credential.
+
+Hover over the sparkle button to see the active profile name in the tooltip title. Right-click to choose a saved profile by name or manage profiles. Selecting a profile closes the menu and takes effect immediately across all projects. Switching leaves the editor intact and sends no requests. A generation already in progress keeps its original configuration.
+
+Titles follow `type(scope): summary` with one required lowercase English scope. Use hyphens between words. A title alone is valid for simple changes. For non-trivial changes, the prompt asks for a brief body covering key details beyond the summary. If the model includes details, the plugin adds a blank line and formats the details as `- ` bullets after streaming. An invalid title restores the original draft.
+
+With no changes checked, right-click is still available and left-click generation is disabled. Click again to stop and restore the draft. Manual edits are preserved. The prompt includes relative paths and checked text changes, including selected new files. Multiple roots produce one message. Binary files are skipped. If the diff exceeds 100,000 characters, the plugin shows its size and asks for confirmation. Continue to send the full diff or cancel to keep the draft without sending anything. Check for sensitive data before sending changes to your provider.
+
+## Review worktrees
+
+1. Open the primary worktree as an IntelliJ IDEA project.
+2. Create a linked worktree with your usual Git workflow:
+
+   ```bash
+   git worktree add -b feature-branch ../my-feature
+   ```
+
+3. Open IDEA's built-in Commit tool window. Changes from the linked worktree appear there as an additional Git root.
+
+Creating or removing a linked worktree triggers synchronization automatically. Restarting IDEA is not required. While waiting for `.git/worktrees`, the plugin ignores creation events for other files and directories under `.git`.
+
+## Git Log filter
+
+When two or more mapped worktrees share a repository, **Worktree** appears before **Branch** in Git → Log. Selecting a worktree sets the native Paths root filter and Branch to its checked-out branch. Detached HEAD uses the current revision. An empty repository filters by root alone. You can still adjust Branch manually. The Worktree × button and **All Worktrees** clear only the root filter. The current branch, revision or range stays selected, along with user, date and text filters. These actions apply only to the current tab and do not switch branches or change the Commit window.
+
+Check marks, worktree names, separators and branches have separate aligned columns.
+
+## Names, colors and order
+
+- The primary worktree (`main`) comes first in green. Other worktrees follow in natural display-name order, with `task2` before `task10`. Linked roots use path-based colors with collision resolution. Colors repeat beyond 12 linked roots.
+- When **Commit → Changes** is grouped by repository, worktree colors and order match the branch popup. The current branch appears in a rounded label with muted text that adapts to the theme and row selection. The plugin keeps the current grouping settings and the positions of unrelated repositories.
+- A same-name worktree such as `a714/demo` uses its parent name. Dated labels like `PM-20261215-shipping` shorten to `shipping`. Duplicate labels regain the date, original name and parent directories as needed. Real paths and branch names stay unchanged.
+- The Git Log root column uses the same labels and colors, with native tooltips. The expanded column fits the selected short name or the longest name in All Worktrees. Both modes split the available padding evenly between the two sides, keeping all rows left-aligned. Branch popup rows, Recent, Local and Remote group titles and the Git Log branch sidebar also use short names. Other views that read IDEA's root names may show them too.
+
+## Open a worktree
+
+The worktree submenu in the Git branches popup matches the parent menu height within the available screen area. It opens Recent and Local by default. All worktree submenus in the same project share the last expanded or collapsed state of Recent, Local and Remote. Only these display preferences are saved.
+
+In the Git branches popup, expand a different mapped worktree and choose **Open Worktree** at the top of its submenu. The plugin matches the full path and delegates to the native Worktrees action. The current root, unrelated repositories and unresolved targets have no shortcut. Opening the primary root from a linked project requires an existing primary mapping.
+
+The native UI integrations depend on IDEA 263 internals and may require adjustments after an upgrade. They use existing repository data without polling or running Git commands in the menu.

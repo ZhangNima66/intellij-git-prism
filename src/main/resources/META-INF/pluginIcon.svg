@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <title>Git Prism</title>
+  <path fill="#13C9B5" d="M3 28 17 3Q18 1 20 2L30 7 16 35 4 32Q1 31 3 28Z"/>
+  <path fill="#3479F6" d="M18 2Q19 1 21 2L30 7 16 35 4 32Q2 31 3 29L18 2Z"/>
+  <path fill="#19CBB9" d="M18 2Q19 1 21 2L30 7 14 14Z"/>
+  <path fill="#8655F6" d="M14 14 30 7 38 33Q39 36 36 36H16Z"/>
+  <path fill="#493BD1" d="M14 14 36 36H16L3 31Z"/>
+  <path fill="#F453AF" d="M30 7 38 33Q39 36 36 36L28 28Z"/>
+  <path d="M16 29V16M16 26C16 21 26 25 26 18V16" fill="none" stroke="#FFF" stroke-width="2.6"/>
+  <g fill="#FFF">
+    <circle cx="16" cy="15" r="3.1"/>
+    <circle cx="26" cy="15" r="3.1"/>
+    <circle cx="16" cy="29" r="3.1"/>
+  </g>
+</svg>
