@@ -2,6 +2,11 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [GitHub Releases](https://github.com/ZhangNima66/intellij-git-prism/releases)
 
+## 0.11.3
+
+- Git Log’s Worktree menu now shares multi-selection with Paths → Roots and preserves the branch filter. Uncheck all roots to show an empty log. The primary worktree appears first as `primary`, and root colors match across the log, file tree and commit details.
+- Git Log 的 Worktree 与 Paths → Roots 共享多选状态，保留分支筛选条件。取消全部勾选后日志为空。主工作区更名为 `primary` 并排在首位，日志、文件树和提交详情中的工作区配色保持一致。
+
 ## 0.11.2
 
 - Git Prism now clears recognized linked worktree mappings when you close a project, quit IDEA, or disable or uninstall the plugin. This includes mappings added manually. Worktree files and branches stay intact.
