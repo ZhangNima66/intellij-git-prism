@@ -2,11 +2,17 @@ package io.github.zhangnima66.gitprism.log
 
 import com.intellij.dvcs.repo.Repository
 import com.intellij.dvcs.ui.RepositoryChangesBrowserNode
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.FilePath
+import com.intellij.openapi.vcs.ProjectLevelVcsManager
+import com.intellij.openapi.vcs.changes.ChangeListManager
+import com.intellij.openapi.vcs.changes.ChangesViewManager
 import com.intellij.openapi.vcs.changes.ChangesViewModifier
+import com.intellij.openapi.vcs.changes.ChangesViewWorkflowManager
 import com.intellij.openapi.vcs.changes.ui.ChangesBrowserNode
 import com.intellij.openapi.vcs.changes.ui.ChangesBrowserNodeRenderer
+import com.intellij.openapi.vcs.changes.ui.ChangesBrowserUnversionedFilesNode
 import com.intellij.openapi.vcs.changes.ui.ChangesViewModelBuilder
 import com.intellij.openapi.vcs.changes.ui.TreeModelBuilder
 import com.intellij.openapi.vfs.VirtualFile
@@ -17,6 +23,7 @@ import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeModelAdapter
 import com.intellij.vcs.log.ui.VcsLogColorManager
 import com.intellij.vcsUtil.VcsUtil
+import io.github.zhangnima66.gitprism.commit.CommitGeneration
 import java.awt.Color
 import javax.swing.event.TreeModelEvent
 import javax.swing.tree.DefaultTreeModel
@@ -24,19 +31,62 @@ import javax.swing.tree.DefaultTreeModel
 internal val changesView = UiFeature("worktree changes tree")
 private val branchLabelStyle = UiFeature("Changes branch label")
 
-internal class WorktreeChangesView(private val project: Project) : ChangesViewModifier {
-    // Changes 模型可在后台构建，只使用 EDT 已经为根目录别名计算好的样式。
-    @Volatile private var styles: Map<VirtualFile, WorktreeStyle> = emptyMap()
+internal class WorktreeChangesView(val project: Project) : ChangesViewModifier {
+    @Volatile var filter = ChangesWorktreeFilter()
+        private set(value) {
+            // 切换范围不改变 IDEA 的勾选集合，所以不会触发 AI Commit 的 inclusionChanged。
+            if (field.selected != value.selected) project.getServiceIfCreated(CommitGeneration::class.java)?.cancel()
+            if (value.selected == null) largeUnversioned = emptyList()
+            field = value
+        }
+
+    @Volatile private var largeUnversioned: List<FilePath> = emptyList()
 
     fun update(next: Map<VirtualFile, WorktreeStyle>) {
-        if (styles == next) return
-        styles = next
+        val paths = if (next.isEmpty()) emptyList() else {
+            ProjectLevelVcsManager.getInstance(project).getAllVcsRoots().map { it.path.path }
+        }
+        val refreshed = filter.refresh(next, paths)
+        if (filter == refreshed) return
+        filter = refreshed
         project.messageBus.syncPublisher(ChangesViewModifier.TOPIC).updated()
+    }
+
+    fun select(next: ChangesWorktreeFilter) {
+        if (project.isDisposed || filter == next) return
+        if (ChangesViewWorkflowManager.getInstance(project).commitWorkflowHandler?.workflow?.isExecuting == true) return
+        // 原生刷新有延时。切换时立即撤下旧模型，避免旧勾选在新筛选条件下被提交。
+        val view = ChangesViewManager.getInstanceEx(project).getOrCreateCommitChangesView()
+        filter = next
+        view.resetViewImmediatelyAndRefreshLater()
     }
 
     override fun modifyTreeModelBuilder(builder: ChangesViewModelBuilder) {
         changesView.attempt {
-            if (builder is TreeModelBuilder) styleChangesWhenBuilt(builder.myModel, styles)
+            if (builder !is TreeModelBuilder) return@attempt
+            val snapshot = filter
+            snapshot.filterTree(builder.myRoot)
+            if (snapshot.selected != null) filterLargeGroup(builder, snapshot)
+            styleChangesWhenBuilt(builder.myModel, snapshot.styles)
+        }
+    }
+
+    // 超过 IDEA 的树内展示上限时，原生汇总行没有文件子节点。按筛选后的数量重新交给构建器。
+    private fun filterLargeGroup(builder: TreeModelBuilder, snapshot: ChangesWorktreeFilter) {
+        val summary = builder.myRoot.iterateNodeChildren().filterIsInstance<ChangesBrowserUnversionedFilesNode>()
+            .firstOrNull { it.isManyFiles }
+        if (summary == null) {
+            largeUnversioned = emptyList()
+            return
+        }
+        builder.myRoot.remove(summary)
+        builder.setUnversioned(largeUnversioned.filter(snapshot::matches))
+        ApplicationManager.getApplication().invokeLater {
+            if (project.isDisposed || filter !== snapshot) return@invokeLater
+            val paths = ChangeListManager.getInstance(project).unversionedFilesPaths
+            if (paths == largeUnversioned) return@invokeLater
+            largeUnversioned = paths
+            project.messageBus.syncPublisher(ChangesViewModifier.TOPIC).updated()
         }
     }
 }

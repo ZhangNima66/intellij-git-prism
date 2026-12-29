@@ -38,6 +38,10 @@
         <postStartupActivity implementation="io.github.zhangnima66.gitprism.service.GitPrismStartupActivity"/>
     </extensions>
     <actions>
+        <action id="GitPrism.ChangesWorktree" class="io.github.zhangnima66.gitprism.log.ChangesWorktreeAction"
+                text="Worktree" description="按工作树筛选本地变更">
+            <add-to-group group-id="ChangesViewToolbar.Shared" anchor="after" relative-to-action="ChangesView.ViewOptions"/>
+        </action>
         <action id="main.toolbar.git.Branches" overrides="true"
                 class="io.github.zhangnima66.gitprism.branch.WindowBranchAction"/>
         <group id="GitPrism.Tools" text="Git Prism" popup="true">

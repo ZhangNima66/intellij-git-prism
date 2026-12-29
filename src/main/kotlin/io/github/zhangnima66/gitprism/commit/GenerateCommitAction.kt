@@ -100,9 +100,13 @@ internal class CommitGeneration(private val project: Project, private val scope:
     private var request: Job? = null
     val running get() = request?.isCompleted == false
 
+    fun cancel() {
+        request?.cancel()
+    }
+
     fun toggle(ui: CommitWorkflowUi) {
         if (running) {
-            request?.cancel()
+            cancel()
             return
         }
         if (!ui.hasSelection()) return

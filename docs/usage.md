@@ -75,6 +75,16 @@ The lower pane lists Git common directories and registered watch targets. Git Pr
 
 Choose **重新同步** in the window or **Tools → Git Prism → 重新同步工作树** to run the usual synchronization and see a fresh snapshot. Check any unreadable Git lists first. Command or parsing errors count as empty lists and can remove linked worktree mappings from IDEA. Working directories and Git configuration stay intact.
 
+## Commit worktree filter
+
+When multiple mapped worktrees share a repository, **Worktree** appears next to View Options in the **Commit** toolbar. All roots are visible by default. The filter covers both **Changes** and **Unversioned Files**, even with repository grouping off.
+
+- Click rows to toggle worktrees. Hold ⌘ (Ctrl on Windows and Linux) and click to show just one. Unchecking all rows shows **No roots**. Click **×** to restore all roots.
+- The file checkboxes control what you commit. Native Commit and AI Commit use only checked files and hunks in the current scope. Changing the filter leaves other worktrees’ checkboxes alone. Review the selection after restoring all roots.
+- Switching worktrees during AI generation stops the request and preserves manual edits. The filter stays fixed while a native commit runs.
+- If the filtered unversioned files still exceed IDEA’s tree limit, the panel shows the filtered count. The separate **Browse** dialog keeps IDEA’s project-wide scope.
+- This filter is independent of Git Log. Reopening the project or removing all selected worktrees restores the default view.
+
 ## Git Log filter
 
 When two or more mapped worktrees share a repository, **Worktree** appears before **Branch** in Git → Log. It lists the same roots as **Paths → Roots** and shares the selection in the current tab. Each worktree shows its checked-out branch or short detached HEAD revision.

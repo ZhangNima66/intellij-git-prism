@@ -50,6 +50,8 @@ By default, Git Prism checks the local snapshot of `origin/master`, then local `
 
 Git Prism syncs linked worktrees reported by Git into IDEA’s **VCS Directory Mappings**. Group **Commit → Changes** by repository to see each worktree’s color, short name and branch. Open a file to review its diff.
 
+In **Commit → Worktree**, check one or more worktrees or hold ⌘ (Ctrl on Windows and Linux) and click to isolate one. This filters **Changes** and **Unversioned Files** together. Click **×** to show all roots. [Commit filter and selection](docs/usage.md#commit-worktree-filter)
+
 <img src="assets/commit-window.png" width="490" alt="Changes grouped by four worktrees with branch labels">
 
 Use **Git → Log → Worktree** to select one or more roots. The selection stays in sync with **Paths → Roots** and preserves the branch filter. Git Prism does not create, delete or switch worktrees. [Worktree guide](docs/usage.md#review-worktrees)

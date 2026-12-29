@@ -50,6 +50,8 @@
 
 Git Prism 自动将 Git 报告的关联工作树同步到 IDEA 的 **VCS Directory Mappings**。在 **Commit → Changes** 中按仓库分组，就能按颜色、短名称和分支标签区分改动。打开文件即可查看差异。
 
+在 **Commit → Worktree** 中勾选要查看的工作树，或按住 ⌘（Windows 和 Linux 上用 Ctrl）点击只看一个。**Changes** 和 **Unversioned Files** 一起过滤，点击 **×** 恢复全部。[提交范围与筛选规则](docs/usage.zh.md#commit-工作树筛选)
+
 <img src="assets/commit-window.png" width="490" alt="Changes 按四个工作树分组并显示当前分支标签">
 
 在 **Git → Log → Worktree** 勾选一个或多个工作树。勾选状态与 **Paths → Roots** 同步，保留当前分支筛选条件。插件不会创建、删除或切换工作树。[多工作树操作说明](docs/usage.zh.md#多工作树变更)
