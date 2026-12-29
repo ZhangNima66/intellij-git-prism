@@ -2,6 +2,16 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [GitHub Releases](https://github.com/ZhangNima66/intellij-git-prism/releases)
 
+## 0.13.0
+
+- Filter **Changes** and **Unversioned Files** together in **Commit → Worktree**. Native Commit and AI Commit use the checked changes in the visible scope. Git Log keeps its own filter.
+- Choose **Worktrees** from the **Project** window to browse and edit files in another worktree without importing its modules. Folders load on demand.
+- Optionally hide `.claude/worktrees` in the native **Project** view under **Settings → Tools → Git Prism → 工作树**. This setting defaults to off for each project.
+
+- 通过 **Commit → Worktree** 同时筛选 **Changes** 与 **Unversioned Files**。原生提交和 AI Commit 使用筛选范围内勾选的改动，Git Log 仍可独立筛选。
+- 在 **Project** 窗口切换到 **Worktrees**，按需展开目录，在当前窗口浏览和编辑其他工作树的文件，无需导入其模块。
+- 在 **Settings → Tools → Git Prism → 工作树** 可按项目隐藏原生 **Project** 视图中的 `.claude/worktrees` 目录，默认关闭。
+
 ## 0.12.1
 
 - The Git toolbar now shows the branch of the worktree open in the current window, even after you open a file from another worktree or close all editors. The branches popup defaults to the same worktree. Git Log filters remain independent.
