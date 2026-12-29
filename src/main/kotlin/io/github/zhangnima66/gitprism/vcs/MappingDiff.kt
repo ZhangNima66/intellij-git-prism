@@ -4,6 +4,7 @@ import git4idea.GitVcs
 import io.github.zhangnima66.gitprism.git.GitLinkedWorktreeValidator
 import io.github.zhangnima66.gitprism.util.normalized
 import io.github.zhangnima66.gitprism.util.realOrNormalized
+import java.nio.file.Files
 import java.nio.file.Path
 
 object MappingDiff {
@@ -13,14 +14,13 @@ object MappingDiff {
         invalidPaths: Set<Path> = emptySet(),
         isValidRepository: (Path) -> Boolean = { it.isValidGitRepository() },
     ): List<VcsRootMapping>? {
-        val desiredPaths = canonicalPaths(desiredLinked)
+        // Validate the scan result once for both retention and additions. A stale linked
+        // mapping must not be re-added in the same diff that removed it.
         val explicitlyInvalidPaths = canonicalPaths(invalidPaths)
-        val retained = retainMappings(
-            current,
-            desiredPaths,
-            explicitlyInvalidPaths,
-            isValidRepository,
-        )
+        val desiredPaths = canonicalPaths(desiredLinked).filterTo(linkedSetOf()) {
+            it !in explicitlyInvalidPaths && isValidRepository(it)
+        }
+        val retained = retainMappings(current, desiredPaths)
         val updated = appendMissingMappings(retained.mappings, desiredPaths - retained.presentPaths)
 
         return if (updated == current) null else updated
@@ -37,12 +37,10 @@ object MappingDiff {
     private fun retainMappings(
         current: List<VcsRootMapping>,
         desiredPaths: Set<Path>,
-        invalidPaths: Set<Path>,
-        isValidRepository: (Path) -> Boolean,
     ): RetainedMappings {
         val presentPaths = linkedSetOf<Path>()
         val mappings = current.filter { mapping ->
-            retainMapping(mapping, desiredPaths, invalidPaths, presentPaths, isValidRepository)
+            retainMapping(mapping, desiredPaths, presentPaths)
         }.toMutableList()
         return RetainedMappings(mappings, presentPaths)
     }
@@ -50,20 +48,16 @@ object MappingDiff {
     private fun retainMapping(
         mapping: VcsRootMapping,
         desiredPaths: Set<Path>,
-        invalidPaths: Set<Path>,
         presentPaths: MutableSet<Path>,
-        isValidRepository: (Path) -> Boolean,
     ): Boolean {
         if (mapping.vcs != GitVcs.NAME || mapping.directory.isEmpty()) return true
 
-        val path = mapping.normalizedPathOrNull() ?: return false
+        // An unreadable or unparseable path is not evidence that the mapping target is gone.
+        val path = mapping.normalizedPathOrNull() ?: return true
+        if (Files.notExists(path)) return false
+
         val canonicalPath = path.realOrNormalized()
-        val linkedCandidate = GitLinkedWorktreeValidator.isWorktreeGitDir(path)
-        if (linkedCandidate) {
-            if (canonicalPath in invalidPaths) return false
-            if (canonicalPath !in desiredPaths) return false
-        }
-        if (!isValidRepository(path)) return false
+        if (canonicalPath !in desiredPaths && GitLinkedWorktreeValidator.isWorktreeGitDir(path)) return false
 
         presentPaths.add(canonicalPath)
         return true

@@ -30,12 +30,10 @@ class MappingDiffTest {
     }
 
     @Test
-    fun `delete git mapping with invalid path`() {
+    fun `preserve Git mapping when the path cannot be parsed`() {
         val current = listOf(VcsRootMapping("\u0000", GitVcs.NAME))
-        val result = MappingDiff.compute(current, emptySet())
 
-        assertNotNull(result)
-        assertTrue(result.isEmpty())
+        assertNull(MappingDiff.compute(current, emptySet()))
     }
 
     @Test
@@ -56,14 +54,11 @@ class MappingDiffTest {
     }
 
     @Test
-    fun `delete mapping with missing dot git`() {
-        val dir = tempDir().resolve("empty")
-        Files.createDirectory(dir)
-        val path = dir.normalized().toString()
-        val current = listOf(VcsRootMapping(path, GitVcs.NAME))
-        val result = MappingDiff.compute(current, emptySet())
-        assertNotNull(result)
-        assertTrue(result.isEmpty())
+    fun `preserve manual mapping without dot git even when reported invalid`() {
+        val dir = tempDir()
+        val current = listOf(VcsRootMapping(dir.toString(), GitVcs.NAME))
+
+        assertNull(MappingDiff.compute(current, emptySet(), invalidPaths = setOf(dir)))
         dir.toFile().deleteRecursively()
     }
 
@@ -102,24 +97,21 @@ class MappingDiffTest {
     }
 
     @Test
-    fun `custom isValidRepository controls keep decision`() {
-        val path = "/some/path"
-        val current = listOf(VcsRootMapping(path, GitVcs.NAME))
-        val result = MappingDiff.compute(current, emptySet()) { true }
-        assertNull(result)
+    fun `repository validation failure cannot remove a non-linked mapping`() {
+        val dir = tempDir().also { it.resolve(".git").createDirectories() }
+        val current = listOf(VcsRootMapping(dir.toString(), GitVcs.NAME))
+
+        assertNull(MappingDiff.compute(current, emptySet()) { false })
+        dir.toFile().deleteRecursively()
     }
 
     @Test
-    fun `delete mapping with dangling gitdir file`() {
-        val dir = tempDir().resolve("wt")
-        dir.createDirectories()
-        // gitfile points to a gitdir that does not exist (e.g. pruned worktree)
+    fun `preserve mapping with dangling non-linked gitdir file`() {
+        val dir = tempDir()
         dir.resolve(".git").writeText("gitdir: ${dir.resolve("missing-gitdir")}\n")
-        val path = dir.normalized().toString()
-        val current = listOf(VcsRootMapping(path, GitVcs.NAME))
-        val result = MappingDiff.compute(current, emptySet())
-        assertNotNull(result)
-        assertTrue(result.isEmpty())
+        val current = listOf(VcsRootMapping(dir.toString(), GitVcs.NAME))
+
+        assertNull(MappingDiff.compute(current, emptySet()))
         dir.toFile().deleteRecursively()
     }
 
@@ -155,6 +147,24 @@ class MappingDiffTest {
         assertTrue(result.isEmpty())
         dir.toFile().deleteRecursively()
         repo.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun `do not re-add a linked mapping whose metadata disappeared after the scan`() {
+        val repo = tempDir()
+        try {
+            repo.resolve(".git").createDirectories()
+            val linked = repo.resolve("linked").createDirectories()
+            linked.resolve(".git").writeText("gitdir: ../.git/worktrees/linked\n")
+            val current = listOf(VcsRootMapping(linked.toString(), GitVcs.NAME))
+            val scanned = setOf(linked)
+
+            val result = assertNotNull(MappingDiff.compute(current, scanned))
+            assertTrue(result.isEmpty())
+            assertNull(MappingDiff.compute(result, scanned))
+        } finally {
+            repo.toFile().deleteRecursively()
+        }
     }
 
     @Test
@@ -200,6 +210,21 @@ class MappingDiffTest {
 
         submodule.toFile().deleteRecursively()
         repo.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun `preserve submodule mapping when its relative gitdir is missing`() {
+        val repo = tempDir()
+        try {
+            repo.resolve(".git/modules").createDirectories()
+            val submodule = repo.resolve("lib2").createDirectories()
+            submodule.resolve(".git").writeText("gitdir: ../.git/modules/lib2\n")
+            val current = listOf(VcsRootMapping(submodule.toString(), GitVcs.NAME))
+
+            assertNull(MappingDiff.compute(current, desiredLinked = emptySet()))
+        } finally {
+            repo.toFile().deleteRecursively()
+        }
     }
 
     @Test

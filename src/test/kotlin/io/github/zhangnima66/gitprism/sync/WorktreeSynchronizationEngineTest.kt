@@ -1,14 +1,17 @@
 package io.github.zhangnima66.gitprism.sync
 
 import io.github.zhangnima66.gitprism.git.RepositoryScanResult
+import io.github.zhangnima66.gitprism.testing.linkWorktree
 import io.github.zhangnima66.gitprism.vcs.VcsRootMapping
 import io.github.zhangnima66.gitprism.vcs.VcsRootMappingStore
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
+import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class WorktreeSynchronizationEngineTest {
@@ -74,6 +77,52 @@ class WorktreeSynchronizationEngineTest {
     }
 
     @Test
+    fun `empty scan removes only missing and linked Git mappings in one write`() {
+        val repo = tempGitRepo()
+        try {
+            val linked = repo.resolve("linked").createDirectories()
+            linkWorktree(linked, repo.resolve(".git"), "linked")
+            val missing = repo.resolve("missing")
+            val manual = repo.resolve("manual").createDirectories()
+            manual.resolve(".git").writeText("unrecognized metadata")
+            val submodule = repo.resolve("lib2").createDirectories()
+            submodule.resolve(".git").writeText("gitdir: ../.git/modules/lib2\n")
+            val keep = listOf(
+                VcsRootMapping("", "Git"),
+                VcsRootMapping(repo.toString(), "Git"),
+                VcsRootMapping(missing.toString(), "Mercurial"),
+                VcsRootMapping(manual.toString(), "Git"),
+                VcsRootMapping(submodule.toString(), "Git"),
+            )
+            var current = keep.take(2) + VcsRootMapping(linked.toString(), "Git") +
+                keep.drop(2) + VcsRootMapping(missing.toString(), "Git")
+            var writes = 0
+            val engine = WorktreeSynchronizationEngine(
+                mappingStore = object : VcsRootMappingStore {
+                    override fun getMappings() = current
+                    override fun replaceMappings(mappings: List<VcsRootMapping>) {
+                        current = mappings
+                        writes++
+                    }
+                },
+                discoverGitRoots = { emptyList() },
+                scanRepositories = {
+                    RepositoryScanResult(emptySet(), emptySet(), invalidRootPaths = setOf(manual, submodule))
+                },
+                runOnEdt = { it() },
+            )
+
+            assertTrue(engine.synchronize().applied)
+            assertFalse(engine.synchronize().applied)
+            assertEquals(1, writes)
+            assertEquals(keep.size, current.size)
+            keep.forEachIndexed { index, mapping -> assertSame(mapping, current[index]) }
+        } finally {
+            repo.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun `add linked worktree mapping`() {
         val dir = tempGitRepo()
         val outcome = engine(
@@ -104,7 +153,7 @@ class WorktreeSynchronizationEngineTest {
     fun `snapshot drift triggers rescan`() {
         val dir = tempGitRepo()
         val linked = Files.createTempDirectory("linked").also {
-            Files.writeString(it.resolve(".git"), "gitdir: ${dir.resolve("worktrees").resolve("linked")}")
+            linkWorktree(it, dir.resolve(".git"), "linked")
         }
         var mappings = listOf<VcsRootMapping>()
         var edtCalls = 0
