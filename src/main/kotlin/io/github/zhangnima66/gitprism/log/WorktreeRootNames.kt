@@ -4,8 +4,6 @@ import com.intellij.dvcs.repo.VcsRepositoryManager
 import com.intellij.dvcs.repo.VcsRepositoryMappingListener
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vcs.VcsMappingListener
@@ -14,45 +12,50 @@ import com.intellij.util.messages.Topic
 import git4idea.GitVcs
 import java.util.concurrent.atomic.AtomicBoolean
 
+private val rootStyles = UiFeature("worktree style updates")
+private val rootNames = UiFeature("worktree root names")
+
 /** Optional project-local display names. Keep this independent of mapping reconciliation. */
 internal class WorktreeRootNames(private val project: Project) : Disposable {
-    private val logger = Logger.getInstance(WorktreeRootNames::class.java)
     private val queued = AtomicBoolean()
     private var overlay: RootNameOverlay? = null
+    private var aliasesUnavailable = false
     @Volatile private var stopped = false
 
-    fun start() = guarded {
-        val connection = project.messageBus.connect(this)
-        connection.subscribe(ProjectLevelVcsManager.VCS_CONFIGURATION_CHANGED, VcsMappingListener { schedule() })
-        connection.subscribe(VcsRepositoryManager.VCS_REPOSITORY_MAPPING_UPDATED, VcsRepositoryMappingListener { schedule() })
-        ProjectLevelVcsManager.getInstance(project).runAfterInitialization { schedule() }
+    fun start() {
+        rootStyles.attempt {
+            val connection = project.messageBus.connect(this)
+            withRollback(connection::disconnect) {
+                connection.subscribe(ProjectLevelVcsManager.VCS_CONFIGURATION_CHANGED, VcsMappingListener { schedule() })
+                connection.subscribe(VcsRepositoryManager.VCS_REPOSITORY_MAPPING_UPDATED, VcsRepositoryMappingListener { schedule() })
+                ProjectLevelVcsManager.getInstance(project).runAfterInitialization { schedule() }
+            }
+        }
     }
 
     private fun schedule() {
         if (stopped || !queued.compareAndSet(false, true)) return
         ApplicationManager.getApplication().invokeLater {
             queued.set(false)
-            if (!stopped && !project.isDisposed) guarded { refresh() }
+            if (!stopped && !project.isDisposed) refresh()
         }
     }
 
     private fun refresh() {
-        val vcs = ProjectLevelVcsManager.getInstance(project)
-        val roots = vcs.getRootsUnderVcs(GitVcs.getInstance(project))
-        val styles = if (roots.size < 2) emptyMap() else worktreeStyles(project, roots.asList())
-        ChangesViewModifier.KEY.findExtension(WorktreeChangesView::class.java, project)?.update(styles)
-        val aliases = styles.mapValues { it.value.name }
-        if (aliases.isEmpty() && overlay == null) return
-        val names = overlay ?: RootNameOverlay.open(vcs)?.also { overlay = it }
-        if (names == null) {
-            stopped = true
-            logger.warn("IDEA root name storage unavailable. Keeping native names.")
-            return
+        val styles = rootStyles.attempt {
+            val vcs = ProjectLevelVcsManager.getInstance(project)
+            val roots = vcs.getRootsUnderVcs(GitVcs.getInstance(project))
+            if (roots.size < 2) emptyMap() else worktreeStyles(project, roots.asList())
+        }.orEmpty()
+        changesView.attempt {
+            ChangesViewModifier.KEY.findExtension(WorktreeChangesView::class.java, project)?.update(styles)
         }
-        if (names.apply(aliases)) {
-            if (logger.isDebugEnabled) logger.debug("Updated root names: ${aliases.keys.map { vcs.getShortNameForVcsRoot(it) }}")
-            refreshPopup()
-        }
+        if (aliasesUnavailable || (styles.isEmpty() && overlay == null)) return
+        aliasesUnavailable = rootNames.attempt {
+            val names = overlay ?: RootNameOverlay.open(ProjectLevelVcsManager.getInstance(project))
+                ?.also { overlay = it } ?: error("IDEA root name storage unavailable")
+            names.update(styles.mapValues { it.value.name }, ::refreshPopup)
+        } == null
     }
 
     // The Git branch popup keeps a separate repository model, including immutable short names.
@@ -62,27 +65,9 @@ internal class WorktreeRootNames(private val project: Project) : Disposable {
         type.getMethod("forceSync").invoke(project.messageBus.syncPublisher(topic))
     }
 
-    private inline fun guarded(action: () -> Unit) {
-        try {
-            action()
-        } catch (e: ProcessCanceledException) {
-            throw e
-        } catch (e: Exception) {
-            disable(e)
-        } catch (e: LinkageError) {
-            disable(e)
-        }
-    }
-
-    private fun disable(error: Throwable) {
-        stopped = true
-        overlay?.restore()
-        logger.warn("Worktree name enhancement disabled. Keeping native names.", error)
-    }
-
     override fun dispose() {
         stopped = true
-        guarded {
+        rootNames.attempt {
             if (overlay?.restore() == true && !project.isDisposed) refreshPopup()
         }
     }

@@ -21,6 +21,9 @@ import java.awt.Color
 import javax.swing.event.TreeModelEvent
 import javax.swing.tree.DefaultTreeModel
 
+internal val changesView = UiFeature("worktree changes tree")
+private val branchLabelStyle = UiFeature("Changes branch label")
+
 internal class WorktreeChangesView(private val project: Project) : ChangesViewModifier {
     // Changes 模型可在后台构建，只使用 EDT 已经为根目录别名计算好的样式。
     @Volatile private var styles: Map<VirtualFile, WorktreeStyle> = emptyMap()
@@ -32,7 +35,9 @@ internal class WorktreeChangesView(private val project: Project) : ChangesViewMo
     }
 
     override fun modifyTreeModelBuilder(builder: ChangesViewModelBuilder) {
-        if (builder is TreeModelBuilder) styleChangesWhenBuilt(builder.myModel, styles)
+        changesView.attempt {
+            if (builder is TreeModelBuilder) styleChangesWhenBuilt(builder.myModel, styles)
+        }
     }
 }
 
@@ -44,35 +49,64 @@ internal fun styleChangesWhenBuilt(model: DefaultTreeModel, styles: Map<VirtualF
         override fun treeStructureChanged(event: TreeModelEvent) {
             if (event.treePath.lastPathComponent !== root) return
             model.removeTreeModelListener(this)
-            val groups = root.traverse().filterIsInstance<RepositoryChangesBrowserNode>()
-                .filter { it.javaClass == RepositoryChangesBrowserNode::class.java && it.userObject.root in styles }
-                .groupBy { it.parent }
-            for ((parent, rows) in groups) {
-                val indices = rows.map { parent.getIndex(it) }
-                val ordered = rows.toMutableList()
-                orderWorktrees(ordered, styles) { it.userObject.root }
-                for ((index, row) in ordered.withIndex()) {
-                    val repo = row.userObject
-                    val style = styles.getValue(repo.root)
-                    val replacement = WorktreeChangesNode(repo, style.slot)
-                    if (!row.isMeaningfulNode) replacement.markAsHelperNode()
-                    val children = row.iterateNodeChildren().toList()
-                    row.removeAllChildren()
-                    children.forEach(replacement::add)
-                    parent.remove(indices[index])
-                    parent.insert(replacement, indices[index])
+            changesView.attempt {
+                // Resolve all platform nodes and children before detaching a single native row.
+                val groups = root.traverse().filterIsInstance<RepositoryChangesBrowserNode>()
+                    .filter { it.javaClass == RepositoryChangesBrowserNode::class.java && it.userObject.root in styles }
+                    .groupBy { it.parent }
+                val edits = groups.values.flatMap { rows ->
+                    val ordered = rows.toMutableList()
+                    orderWorktrees(ordered, styles) { it.userObject.root }
+                    rows.zip(ordered) { target, source ->
+                        RowReplacement(target, source, styles.getValue(source.userObject.root).slot)
+                    }
+                }
+                val started = mutableListOf<RowReplacement>()
+                withRollback({ started.asReversed().forEach { it.restore() } }) {
+                    for (edit in edits) {
+                        started.add(edit)
+                        edit.apply()
+                    }
                 }
             }
         }
     })
 }
 
+private class RowReplacement(
+    private val target: RepositoryChangesBrowserNode,
+    private val source: RepositoryChangesBrowserNode,
+    slot: Int,
+) {
+    private val parent = target.parent
+    private val index = parent.getIndex(target)
+    private val children = source.iterateNodeChildren().toList()
+    private val replacement = WorktreeChangesNode(source.userObject, slot).apply {
+        if (!source.isMeaningfulNode) markAsHelperNode()
+    }
+
+    fun apply() {
+        source.removeAllChildren()
+        children.forEach(replacement::add)
+        parent.remove(index)
+        parent.insert(replacement, index)
+    }
+
+    fun restore() {
+        if (replacement.parent === parent) parent.remove(replacement)
+        if (target.parent == null) parent.insert(target, index)
+        children.forEach(source::add)
+    }
+}
+
 private class WorktreeChangesNode(repo: Repository, slot: Int) :
     RepositoryChangesBrowserNode(repo, RowColor(repo.root, slot)) {
     override fun render(renderer: ChangesBrowserNodeRenderer, selected: Boolean, expanded: Boolean, hasFocus: Boolean) {
         super.render(renderer, selected, expanded, hasFocus)
-        if (renderer.isShowingLocalChanges) {
-            styleBranchLabel(renderer, renderer.foreground, renderer.background ?: UIUtil.getTreeBackground())
+        branchLabelStyle.attempt {
+            if (renderer.isShowingLocalChanges) {
+                styleBranchLabel(renderer, renderer.foreground, renderer.background ?: UIUtil.getTreeBackground())
+            }
         }
     }
 }

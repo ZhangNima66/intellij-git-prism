@@ -4,15 +4,43 @@ import com.intellij.ui.SimpleColoredComponent
 import git4idea.GitLocalBranch
 import git4idea.GitStandardRemoteBranch
 import git4idea.repo.GitRemote
+import java.util.concurrent.CancellationException
+import javax.swing.JComponent
 import javax.swing.JTree
 import javax.swing.SwingUtilities
 import javax.swing.tree.TreeCellRenderer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class MergeRendererTest {
+    @Test
+    fun aFailedDecorationImmediatelyRestoresTheReusedNativeCellEvenOnCancellation() {
+        SwingUtilities.invokeAndWait {
+            for (failure in listOf(NoSuchMethodError("tooltip"), CancellationException())) {
+                val tree = JTree()
+                val label = SimpleColoredComponent()
+                val border = label.border
+                label.toolTipText = "native"
+                label.addPropertyChangeListener(JComponent.TOOL_TIP_TEXT_KEY) {
+                    if (it.newValue != "native") throw failure
+                }
+                val native = TreeCellRenderer { _, _, _, _, _, _, _ -> label }
+                val renderer = MergeRenderer(native, listOf("repo"), mapOf("repo" to MergedBranches("master", setOf("done"))))
+                fun render() = renderer.getTreeCellRendererComponent(tree, GitLocalBranch("done"), false, false, true, 0, false)
+                if (failure is CancellationException) {
+                    assertSame(failure, assertFailsWith<CancellationException> { render() })
+                } else {
+                    assertSame(label, render())
+                }
+                assertSame(border, label.border)
+                assertEquals("native", label.toolTipText)
+            }
+        }
+    }
+
     @Test
     fun aReusedCellKeepsItsNativeTooltipAndDoesNotLeakTheMarkerToOtherRows() {
         SwingUtilities.invokeAndWait {

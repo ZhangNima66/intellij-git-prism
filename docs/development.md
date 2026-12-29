@@ -34,6 +34,21 @@ The branches popup and Git Log integrations depend on internal platform APIs. Th
 
 分支弹窗和 Git Log 界面使用了平台内部 API，默认校验会因 `INTERNAL_API_USAGES` 失败。升级目标 IDE 时，请查阅 `build/reports/pluginVerifier/` 的报告并在沙箱验证这些界面。
 
+### IDE upgrade smoke test / IDEA 升级烟测
+
+Compare `verification-verdict.txt` and the three API usage lists with the previous build. A `Compatible` verdict can coexist with a failed Gradle task. Reflection and deferred Swing callbacks still need runtime checks. Run `./gradlew runIde` with an existing primary worktree, a linked worktree on another branch and an unrelated repository.
+
+对比升级前后的 `verification-verdict.txt` 与内部、实验性、废弃 API 三份清单，分别记录兼容性结论和 Gradle 任务结果。反射字段、弹窗结构与延迟绘制还需在沙箱检查。用已有的主工作树、检出不同分支的关联工作树和独立仓库验证以下场景。
+
+| View / 界面 | Check / 验收要点 |
+| --- | --- |
+| Git Log | Open two tabs. Confirm Worktree and Paths → Roots share the tab's selection. Check HEAD, text, single, multiple, no roots and reset. / 开两个标签页，确认各自独立。切换单选、多选、取消全选和重置，检查 Worktree 与 Paths → Roots 同步且保留 HEAD 和文本筛选。 |
+| Show History | Check file and directory history in both worktrees. Inspect the repository and branch in the reset dialog, then cancel. / 在两个工作树分别查看文件和目录历史，检查同一提交在各根下的引用与操作目标。打开 Reset 对话框核对仓库及分支后取消。 |
+| Log & Commit | Expand and collapse the root column, change selections and close one tab. Check labels, colors, file grouping and unrelated roots. / 展开和收起根列，切换筛选后关闭一个标签页。检查剩余页列宽、别名、详情配色及 Commit 文件归属，独立仓库保留原样。 |
+| Branches | Reopen the popup and submenu. Check native actions, tooltips, merge markers and Open Worktree targets. / 反复打开分支弹窗和子菜单，核对原生操作、提示、合并标记及 Open Worktree 目标。检查 `idea.log` 是否有重复告警或取消异常被记录。 |
+
+If an enhancement is unavailable, check the native control still works and other enhancements stay usable. / 某项增强不可用时，确认对应原生控件仍可用，其他增强正常，关闭再打开没有重复按钮或残留标记。
+
 ## Signed builds / 签名构建
 
 With local publishing enabled, `buildPlugin` also signs, verifies and publishes the ZIP. Follow the [local update guide](local-publishing.md) for prerequisites and testing in a temporary repository.

@@ -13,6 +13,7 @@ import com.intellij.vcs.log.ui.VcsLogColorManager
 import java.awt.Color
 import java.lang.reflect.Proxy
 import javax.swing.tree.DefaultTreeModel
+import javax.swing.tree.MutableTreeNode
 import kotlin.test.*
 
 class WorktreeChangesViewTest {
@@ -76,6 +77,61 @@ class WorktreeChangesViewTest {
         assertSame(lone.userObject, (another.getChildAt(0) as RepositoryChangesBrowserNode).userObject)
         model.nodeStructureChanged(root)
         assertSame(newMain, group.getChildAt(0))
+    }
+
+    @Test
+    fun failedInsertionRestoresEveryOriginalRowAndItsChildren() {
+        var reject = false
+        val root = object : ChangesBrowserNode<String>("root") {
+            override fun insert(child: MutableTreeNode, index: Int) {
+                super.insert(child, index)
+                if (reject && index == 1) {
+                    reject = false
+                    throw NoSuchMethodError("insert")
+                }
+            }
+        }
+        val model = DefaultTreeModel(root)
+        val first = node(linked)
+        val second = node(primary)
+        val file = ChangesBrowserNode.createRoot()
+        val otherFile = ChangesBrowserNode.createRoot()
+        first.add(file)
+        second.add(otherFile)
+        root.add(first)
+        root.add(second)
+        reject = true
+        styleChangesWhenBuilt(model, styles)
+        model.nodeStructureChanged(root)
+        assertEquals(2, root.childCount)
+        assertSame(first, root.getChildAt(0))
+        assertSame(second, root.getChildAt(1))
+        assertSame(first, file.parent)
+        assertSame(second, otherFile.parent)
+    }
+
+    @Test
+    fun incompatibleStylesLeaveEveryNativeNodeAndChildInPlace() {
+        val root = ChangesBrowserNode.createRoot()
+        val model = DefaultTreeModel(root)
+        val first = node(linked)
+        val second = node(primary)
+        val child = ChangesBrowserNode.createRoot()
+        second.add(child)
+        root.add(first)
+        root.add(second)
+        val broken = object : Map<VirtualFile, WorktreeStyle> by styles {
+            override fun get(key: VirtualFile): WorktreeStyle? {
+                if (key == linked) throw NoSuchMethodError("style")
+                return styles[key]
+            }
+        }
+        styleChangesWhenBuilt(model, broken)
+        model.nodeStructureChanged(root)
+        assertSame(first, root.getChildAt(0))
+        assertSame(second, root.getChildAt(1))
+        assertSame(second, child.parent)
+        assertTrue(model.treeModelListeners.isEmpty())
     }
 
     @Test

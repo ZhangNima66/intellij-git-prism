@@ -8,18 +8,18 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
 import com.intellij.vcs.git.repo.GitRepositoryModel
 import java.lang.invoke.MethodHandles
+import java.lang.invoke.VarHandle
 import java.nio.file.Path
 
 /** The 263 branches widget uses its own frontend color snapshot, separate from Git Log. */
 @Service(Service.Level.PROJECT)
 internal class BranchPopupColors(project: Project) : Disposable {
     private val provider = project.getService(VcsRepositoryIconsProvider::class.java)
-    private val state = try {
+    private val state = popupColors.attempt {
         val type = provider.javaClass
         MethodHandles.privateLookupIn(type, MethodHandles.lookup())
             .findVarHandle(type, "state", VcsRepositoryColorsState::class.java)
-    } catch (_: ReflectiveOperationException) {
-        null
+            .takeIf { it.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET) }
     }
     private var saved: VcsRepositoryColorsState? = null
     private var installed: VcsRepositoryColorsState? = null
@@ -42,8 +42,14 @@ internal class BranchPopupColors(project: Project) : Disposable {
         if (field.compareAndSet(provider, current, next)) installed = next
     }
 
-    override fun dispose() {
+    fun restore() {
         val field = state ?: return
         if (installed != null) field.compareAndSet(provider, installed, saved)
+        installed = null
+        saved = null
+    }
+
+    override fun dispose() {
+        popupColors.attempt { restore() }
     }
 }

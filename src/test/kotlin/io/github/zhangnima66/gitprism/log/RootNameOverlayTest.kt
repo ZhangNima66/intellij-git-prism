@@ -5,6 +5,7 @@ import com.intellij.testFramework.LightVirtualFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -17,8 +18,29 @@ class RootNameOverlayTest {
     private val aliases = mapOf<VirtualFile, String>(primary to "primary", linked to "a714")
     private class Holder(@Volatile var myMappedRootShortNames: Map<VirtualFile, String>)
     private class Manager(val mappingsHolder: Holder)
+    private class SharedHolder {
+        companion object {
+            @JvmField @Volatile var myMappedRootShortNames: Map<VirtualFile, String> = emptyMap()
+        }
+    }
     private val holder = Holder(original)
     private val overlay = RootNameOverlay.open(Manager(holder))!!
+
+    @Test
+    fun `failed frontend synchronization does not leave aliases installed`() {
+        assertFailsWith<NoSuchMethodError> {
+            overlay.update(aliases) { throw NoSuchMethodError("forceSync") }
+        }
+        assertSame(original, holder.myMappedRootShortNames)
+        val rebuilt = original + (other to "fresh")
+        assertFailsWith<NoSuchMethodError> {
+            overlay.update(aliases) {
+                holder.myMappedRootShortNames = rebuilt
+                throw NoSuchMethodError("forceSync")
+            }
+        }
+        assertSame(rebuilt, holder.myMappedRootShortNames)
+    }
 
     @Test
     fun `changes only participating roots once and restores the exact original on unload`() {
@@ -80,6 +102,7 @@ class RootNameOverlayTest {
     @Test
     fun `unknown platform layout or unexpected key types are left alone`() {
         assertNull(RootNameOverlay.open(Any()))
+        assertNull(RootNameOverlay.open(object { val mappingsHolder = SharedHolder() }))
         val wrong = object { val mappingsHolder = object {
             @Volatile var myMappedRootShortNames = mapOf("bad" to "value")
         } }

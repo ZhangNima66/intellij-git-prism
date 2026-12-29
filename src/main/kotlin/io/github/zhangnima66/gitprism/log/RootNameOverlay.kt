@@ -23,6 +23,12 @@ internal class RootNameOverlay private constructor(
         return map as Map<VirtualFile, String?>
     }
 
+    fun update(aliases: Map<VirtualFile, String>, refreshPopup: () -> Unit) {
+        withRollback({ restore() }) {
+            if (apply(aliases)) refreshPopup()
+        }
+    }
+
     /** Returns true only if Git4Idea needs to rebuild its cached repository names. */
     fun apply(aliases: Map<VirtualFile, String>): Boolean {
         val current = read() ?: return false
@@ -62,11 +68,11 @@ internal class RootNameOverlay private constructor(
         fun open(manager: Any): RootNameOverlay? {
             return try {
                 val owner = manager.javaClass.getDeclaredField("mappingsHolder")
-                if (!owner.trySetAccessible()) return null
+                if (Modifier.isStatic(owner.modifiers) || !owner.trySetAccessible()) return null
                 val holder = owner.get(manager) ?: return null
                 val type = holder.javaClass
                 val field = type.getDeclaredField("myMappedRootShortNames")
-                if (!Modifier.isVolatile(field.modifiers) || field.type != Map::class.java) return null
+                if (Modifier.isStatic(field.modifiers) || !Modifier.isVolatile(field.modifiers) || field.type != Map::class.java) return null
                 val lookup = MethodHandles.privateLookupIn(type, MethodHandles.lookup())
                 RootNameOverlay(holder, lookup.unreflectVarHandle(field)).takeIf { it.read() != null }
             } catch (_: ReflectiveOperationException) {

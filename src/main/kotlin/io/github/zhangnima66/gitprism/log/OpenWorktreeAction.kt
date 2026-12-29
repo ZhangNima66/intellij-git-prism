@@ -15,6 +15,12 @@ import git4idea.repo.GitRepositoryManager
 import io.github.zhangnima66.gitprism.branch.decorateBranchPopup
 import java.nio.file.Path
 
+private val openWorktree = UiFeature("Open Worktree")
+private val popupBranches = UiFeature("branch popup repositories")
+private val popupOrder = UiFeature("branch popup worktree order")
+internal val popupColors = UiFeature("branch popup colors")
+internal val submenu = UiFeature("branch popup worktree submenu")
+
 internal fun openTarget(root: Path, trees: Collection<GitWorkingTree>) = trees.singleOrNull {
     !it.isCurrent && !it.isPrunable && it.path.path == root.toString()
 }
@@ -26,15 +32,17 @@ class OpenWorktreeAction : DumbAwareAction() {
         e.presentation.isEnabledAndVisible = false
         if (e.place != popupPlace) return
         val project = e.project ?: return
-        val repositories = e.getData(affected) ?: return
-        decorateBranchPopup(project, repositories.map { it.root.path })
+        val repositories = popupBranches.attempt { e.getData(affected) } ?: return
+        popupBranches.attempt { decorateBranchPopup(project, repositories.map { it.root.path }) }
         if (repositories.size > 1) {
-            prepareBranchPopup(project, repositories)
+            popupOrder.attempt { prepareBranchPopup(project, repositories) }
         } else {
-            repositories.singleOrNull()?.takeIf { it == e.getData(selectedRepo) }?.let {
-                prepareWorktreeSubmenu(project, it)
+            submenu.attempt {
+                repositories.singleOrNull()?.takeIf { it == e.getData(selectedRepo) }?.let {
+                    prepareWorktreeSubmenu(project, it)
+                }
             }
-            e.presentation.isEnabledAndVisible = target(e, project) != null
+            e.presentation.isEnabledAndVisible = openWorktree.attempt { target(e, project) } != null
         }
     }
 
@@ -51,7 +59,7 @@ class OpenWorktreeAction : DumbAwareAction() {
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        val tree = target(e, project) ?: return
+        val tree = openWorktree.attempt { target(e, project) } ?: return
         val action = ActionManager.getInstance().getAction("Git.WorkingTrees.Open") ?: return
         val context = SimpleDataContext.getSimpleContext(selectedTrees, listOf(tree), e.dataContext)
         ActionUtil.performAction(action, e.withDataContext(context))
@@ -60,11 +68,16 @@ class OpenWorktreeAction : DumbAwareAction() {
     private fun prepareBranchPopup(project: Project, repositories: List<GitRepositoryModel>) {
         val roots = GitRepositoryManager.getInstance(project).repositories.map { it.root }
         val styles = worktreeStyles(project, roots).mapKeys { it.key.toNioPath() }
-        if (styles.isEmpty()) return
-        project.getService(BranchPopupColors::class.java).apply(repositories, styles)
+        popupColors.attempt {
+            if (styles.isEmpty()) project.getServiceIfCreated(BranchPopupColors::class.java)?.restore()
+            else {
+                val colors = project.getService(BranchPopupColors::class.java)
+                withRollback(colors::restore) { colors.apply(repositories, styles) }
+            }
+        }
         // IDEA 263 passes getAll()'s fresh ArrayList to the popup, before building the tree.
         // Do not write into shared/immutable lists from other action contexts or future versions.
-        if (repositories is ArrayList<GitRepositoryModel>) {
+        if (styles.isNotEmpty() && repositories is ArrayList<GitRepositoryModel> && repositories.javaClass == ArrayList::class.java) {
             orderWorktrees(repositories, styles) { Path.of(it.root.path) }
         }
     }

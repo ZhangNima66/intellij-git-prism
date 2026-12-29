@@ -3,8 +3,6 @@
 package io.github.zhangnima66.gitprism.branch
 
 import com.intellij.openapi.components.service
-import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.util.PopupUtil
 import com.intellij.ui.SimpleColoredComponent
@@ -18,6 +16,8 @@ import com.intellij.vcs.git.branch.tree.GitBranchesTreeModel
 import com.intellij.vcs.git.branch.tree.GitBranchesTreeSingleRepoModel
 import git4idea.GitLocalBranch
 import git4idea.ui.branch.dashboard.*
+import io.github.zhangnima66.gitprism.log.UiFeature
+import io.github.zhangnima66.gitprism.log.withRollback
 import java.awt.*
 import java.awt.geom.Ellipse2D
 import java.awt.geom.Path2D
@@ -29,9 +29,13 @@ import javax.swing.border.Border
 import javax.swing.tree.TreeCellRenderer
 
 // Both trees are IDEA 263 implementation details. Keep compatibility failures local to the decoration.
-internal fun decorateLogBranches(project: Project, component: JComponent) {
-    guarded {
-        val tree = UIUtil.uiTraverser(component).filterIsInstance<BranchesTreeComponent>().firstOrNull() ?: return@guarded
+private val dashboard = UiFeature("Git Log branch tree")
+private val branchPopup = UiFeature("Git branch popup")
+private val marker = UiFeature("merged branch marker")
+
+internal fun decorateLogBranches(project: Project, component: () -> JComponent) {
+    dashboard.attempt {
+        val tree = UIUtil.uiTraverser(component()).filterIsInstance<BranchesTreeComponent>().firstOrNull() ?: return
         project.service<MergedBranchService>().attach(tree)
     }
 }
@@ -39,30 +43,16 @@ internal fun decorateLogBranches(project: Project, component: JComponent) {
 internal fun decorateBranchPopup(project: Project, roots: List<String>) {
     SwingUtilities.invokeLater {
         if (project.isDisposed) return@invokeLater
-        guarded {
-            val content = PopupDispatcher.getInstance().component ?: return@guarded
-            val popup = PopupUtil.getPopupContainerFor(content) as? WizardPopup ?: return@guarded
-            val step = popup.step as? GitBranchesPopupStepBase ?: return@guarded
-            if (step.project !== project || !popup.isVisible) return@guarded
+        branchPopup.attempt {
+            val content = PopupDispatcher.getInstance().component ?: return@attempt
+            val popup = PopupUtil.getPopupContainerFor(content) as? WizardPopup ?: return@attempt
+            val step = popup.step as? GitBranchesPopupStepBase ?: return@attempt
+            if (step.project !== project || !popup.isVisible) return@attempt
             val tree = UIUtil.uiTraverser(content).filterIsInstance<JTree>()
-                .firstOrNull { it.model is GitBranchesTreeModel } ?: return@guarded
+                .firstOrNull { it.model is GitBranchesTreeModel } ?: return@attempt
             project.service<MergedBranchService>().attach(tree, roots)
         }
     }
-}
-
-private inline fun guarded(action: () -> Unit): Boolean {
-    try {
-        action()
-        return true
-    } catch (e: ProcessCanceledException) {
-        throw e
-    } catch (e: Exception) {
-        Logger.getInstance(MergeRenderer::class.java).warn("Cannot decorate Git branches", e)
-    } catch (e: LinkageError) {
-        Logger.getInstance(MergeRenderer::class.java).warn("Unsupported Git branch tree", e)
-    }
-    return false
 }
 
 internal class MergeRenderer(
@@ -91,27 +81,29 @@ internal class MergeRenderer(
         detach()
         val cell = delegate.getTreeCellRendererComponent(tree, value, selected, expanded, leaf, row, focus)
         if (unsupported || byRoot.isEmpty() || cell !is JComponent) return cell
-        unsupported = !guarded {
-            val hint = hint(tree, value) ?: return@guarded
+        unsupported = marker.attempt {
+            val hint = hint(tree, value) ?: return@attempt
             val label = cell as? SimpleColoredComponent
-                ?: UIUtil.uiTraverser(cell).filterIsInstance<SimpleColoredComponent>().firstOrNull() ?: return@guarded
-            marked = label
-            originalBorder = label.border
-            label.border = MergeBorder(originalBorder, selected)
-            tooltipOwner = cell
+                ?: UIUtil.uiTraverser(cell).filterIsInstance<SimpleColoredComponent>().firstOrNull() ?: return@attempt
             val native = cell.toolTipText
+            originalBorder = label.border
             originalTooltip = native
-            cell.toolTipText = when {
-                native.isNullOrBlank() -> hint
-                native.contains("</html>") -> native.replace("</html>", "<br>$hint</html>")
-                else -> "$native · $hint"
+            marked = label
+            tooltipOwner = cell
+            withRollback({ detach() }) {
+                label.border = MergeBorder(originalBorder, selected)
+                cell.toolTipText = when {
+                    native.isNullOrBlank() -> hint
+                    native.contains("</html>") -> native.replace("</html>", "<br>$hint</html>")
+                    else -> "$native · $hint"
+                }
             }
-        }
+        } == null
         return cell
     }
 
     private fun hint(tree: JTree, value: Any?): String? {
-        if (value is BranchTreeNode) {
+        if (roots.isEmpty() && value is BranchTreeNode) {
             val descriptor = value.userObject as? BranchNodeDescriptor.Ref ?: return null
             val branch = descriptor.refInfo as? BranchInfo ?: return null
             if (!branch.isLocalBranch) return null

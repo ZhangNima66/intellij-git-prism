@@ -3,7 +3,6 @@ package io.github.zhangnima66.gitprism.log
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.DefaultActionGroup
-import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.ui.UIUtil
@@ -16,6 +15,9 @@ import com.intellij.vcs.log.ui.MainVcsLogUi
 import git4idea.GitVcs
 import io.github.zhangnima66.gitprism.branch.decorateLogBranches
 
+private val logUi = UiFeature("Git Log worktree styles")
+private val filterToolbar = UiFeature("Git Log worktree filters")
+
 /** IDEA takes the first active provider. Delegate to Git4Idea to retain its branch dashboard. */
 class WorktreeLogUiProvider(private val project: Project) : CustomVcsLogUiFactoryProvider {
     private fun delegate(providers: Map<VirtualFile, VcsLogProvider>) =
@@ -24,7 +26,7 @@ class WorktreeLogUiProvider(private val project: Project) : CustomVcsLogUiFactor
         }
 
     override fun isActive(providers: Map<VirtualFile, VcsLogProvider>): Boolean =
-        providers.values.any { it.supportedVcs == GitVcs.getKey() } && delegate(providers) != null
+        logUi.attempt { providers.values.any { it.supportedVcs == GitVcs.getKey() } && delegate(providers) != null } == true
 
     override fun createLogUiFactory(
         logId: String,
@@ -36,21 +38,21 @@ class WorktreeLogUiProvider(private val project: Project) : CustomVcsLogUiFactor
         return object : VcsLogManager.VcsLogUiFactory<MainVcsLogUi> {
             override fun createLogUi(project: Project, logData: VcsLogData): MainVcsLogUi {
                 val ui = factory.createLogUi(project, logData)
-                decorateLogBranches(project, ui.mainComponent)
-                if (manager.dataManager.logProviders.values.count { it.supportedVcs == GitVcs.getKey() } < 2) return ui
-                // The filter toolbar has a per-tab group containing the internal actions.
-                // Never mutate the shared action group or the Swing component hierarchy.
-                val anchor = ActionManager.getInstance().getAction("Vcs.Log.Toolbar.Internal") ?: return ui
-                val group = UIUtil.uiTraverser(ui.toolbar).asSequence()
-                    .filterIsInstance<ActionToolbar>()
-                    .mapNotNull { it.actionGroup as? DefaultActionGroup }
-                    .firstOrNull { it.containsAction(anchor) }
-                if (group != null) {
-                    val column = WorktreeLogColumn(ui, logData, manager.colorManager)
-                    column.install()
-                    installWorktreeFilters(group, ui, column)
-                } else {
-                    Logger.getInstance(WorktreeLogUiProvider::class.java).warn("Git Log filter toolbar unavailable")
+                decorateLogBranches(project) { ui.mainComponent }
+                val column = logUi.attempt {
+                    if (logData.logProviders.values.count { it.supportedVcs == GitVcs.getKey() } < 2) return ui
+                    WorktreeLogColumn(ui, logData, manager.colorManager).also { it.install() }
+                } ?: return ui
+                filterToolbar.attempt {
+                    // Only the per-tab toolbar owns both the filters and the shared internal action group.
+                    val anchor = ActionManager.getInstance().getAction("Vcs.Log.Toolbar.Internal") ?: return ui
+                    val toolbar = UIUtil.uiTraverser(ui.toolbar).asSequence()
+                        .filterIsInstance<ActionToolbar>()
+                        .mapNotNull { it.actionGroup as? DefaultActionGroup }
+                        .firstOrNull { it !== anchor && it.containsAction(anchor) }
+                        ?: error("Git Log filter toolbar unavailable")
+                    val group = toolbar.childActionsOrStubs.firstOrNull() as? DefaultActionGroup ?: return ui
+                    if (group !== anchor) installWorktreeFilters(toolbar, group, ui, column)
                 }
                 return ui
             }

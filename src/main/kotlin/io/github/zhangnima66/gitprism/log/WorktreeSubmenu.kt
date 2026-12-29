@@ -32,35 +32,50 @@ internal fun groupExpanded(group: GitBranchType, saved: Boolean?) =
 private const val installed = "gitprism.submenu.installed"
 private val GitBranchType.preference get() = "gitprism.submenu.expanded.$name"
 
+private fun later(action: () -> Unit) {
+    SwingUtilities.invokeLater { submenu.attempt(action) }
+}
+
 // Git4Idea builds actions before it creates the child popup. Only touch the matching
 // native tree once it has a window, leaving ordinary branch action menus alone.
 internal fun prepareWorktreeSubmenu(project: Project, repository: GitRepositoryModel) {
-    SwingUtilities.invokeLater {
-        if (project.isDisposed) return@invokeLater
-        val content = PopupDispatcher.getInstance().component ?: return@invokeLater
-        val popup = PopupUtil.getPopupContainerFor(content) as? WizardPopup ?: return@invokeLater
-        val parent = popup.parent ?: return@invokeLater
-        if (!popup.isVisible || !parent.isVisible) return@invokeLater
-        val tree = UIUtil.uiTraverser(content).filterIsInstance<JTree>().firstOrNull() ?: return@invokeLater
-        if (tree.getClientProperty(installed) != null) return@invokeLater
-        if ((tree.model as? GitBranchesTreeSingleRepoModel)?.repository !== repository) return@invokeLater
+    later {
+        if (project.isDisposed) return@later
+        val content = PopupDispatcher.getInstance().component ?: return@later
+        val popup = PopupUtil.getPopupContainerFor(content) as? WizardPopup ?: return@later
+        val parent = popup.parent ?: return@later
+        if (!popup.isVisible || !parent.isVisible) return@later
+        val tree = UIUtil.uiTraverser(content).filterIsInstance<JTree>().firstOrNull() ?: return@later
+        if (tree.getClientProperty(installed) != null) return@later
+        val model = tree.model
+        if ((model as? GitBranchesTreeSingleRepoModel)?.repository !== repository) return@later
         val roots = GitRepositoryManager.getInstance(project).repositories.map { it.root }
-        if (worktreeStyles(project, roots).keys.none { it.path == repository.root.path }) return@invokeLater
-        tree.putClientProperty(installed, true)
+        if (worktreeStyles(project, roots).keys.none { it.path == repository.root.path }) return@later
 
-        val gap = JBUI.scale(12)
-        val insets = tree.insets
-        tree.border = BorderFactory.createEmptyBorder(gap, insets.left, gap, insets.right)
         val bounds = submenuBounds(popup.bounds, parent.size.height, ScreenUtil.getScreenRectangle(content))
-        popup.setSize(bounds.location, bounds.size)
+        styleSubmenu(tree) { popup.setSize(bounds.location, bounds.size) }
 
         // IDEA queues afterShow() during popup creation. It reveals the current
         // branch, so restore and start listening only after that automatic expansion.
-        SwingUtilities.invokeLater {
-            if (!project.isDisposed && popup.isVisible && tree.isShowing) {
+        later {
+            if (!project.isDisposed && popup.isVisible && tree.isShowing && tree.model === model) {
                 restoreGroups(tree, PropertiesComponent.getInstance(project))
             }
         }
+    }
+}
+
+internal fun styleSubmenu(tree: JTree, resize: () -> Unit) {
+    val gap = JBUI.scale(12)
+    val insets = tree.insets
+    val border = tree.border
+    withRollback({
+        tree.border = border
+        tree.putClientProperty(installed, null)
+    }) {
+        tree.border = BorderFactory.createEmptyBorder(gap, insets.left, gap, insets.right)
+        resize()
+        tree.putClientProperty(installed, true)
     }
 }
 
@@ -80,7 +95,7 @@ private fun restoreGroups(tree: JTree, preferences: PropertiesComponent) {
 
         private fun save(event: TreeExpansionEvent, expanded: Boolean) {
             val group = event.path.lastPathComponent as? GitBranchType ?: return
-            preferences.setValue(group.preference, expanded.toString())
+            submenu.attempt { preferences.setValue(group.preference, expanded.toString()) }
         }
     })
 }

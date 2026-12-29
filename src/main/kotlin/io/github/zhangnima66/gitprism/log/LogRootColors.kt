@@ -2,6 +2,7 @@ package io.github.zhangnima66.gitprism.log
 
 import com.intellij.vcs.log.ui.VcsLogColorManager
 import java.awt.Color
+import java.lang.reflect.Modifier
 import java.util.IdentityHashMap
 
 /**
@@ -45,10 +46,15 @@ internal class LogRootColors private constructor(
         @Suppress("UNCHECKED_CAST")
         private fun open(manager: VcsLogColorManager): LogRootColors? {
             try {
-                val generator = manager.javaClass.getDeclaredField("logColorGenerator")
-                    .apply { if (!trySetAccessible()) return null }.get(manager) ?: return null
-                val spaces = generator.javaClass.getDeclaredField("colorSpace2Colors")
-                    .apply { if (!trySetAccessible()) return null }.get(generator) as? LinkedHashMap<*, *> ?: return null
+                fun instanceField(owner: Any, name: String): Any? {
+                    val field = owner.javaClass.getDeclaredField(name)
+                    if (Modifier.isStatic(field.modifiers) || !field.trySetAccessible()) return null
+                    return field.get(owner)
+                }
+                val generator = instanceField(manager, "logColorGenerator") ?: return null
+                val spaces = instanceField(generator, "colorSpace2Colors") as? LinkedHashMap<*, *> ?: return null
+                // A custom map can reject writes or publish changes outside this manager.
+                if (spaces.javaClass != LinkedHashMap::class.java) return null
                 val colors = spaces["default"] as? Map<*, *> ?: return null
                 if (colors.any { it.key !is String || it.value !is Color }) return null
                 return LogRootColors(manager, spaces as MutableMap<String, Map<String, Color>>, colors as Map<String, Color>)

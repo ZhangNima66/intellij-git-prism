@@ -1,11 +1,47 @@
 package io.github.zhangnima66.gitprism.log
 
+import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.LocalFilePath
 import com.intellij.ui.NewUiValue
+import com.intellij.vcs.log.ui.VcsLogColorManager
 import com.intellij.vcs.log.ui.VcsLogColorManagerFactory
+import java.awt.Color
 import kotlin.test.*
 
 class LogRootColorsTest {
+    private class SharedGenerator {
+        companion object {
+            @JvmField val colorSpace2Colors = linkedMapOf("default" to mapOf("/app" to Color.RED))
+        }
+    }
+
+    private class Manager(val logColorGenerator: Any) : VcsLogColorManager {
+        override fun getPaths() = emptyList<FilePath>()
+        override fun getPathColor(path: FilePath, colorId: String) = Color.GRAY
+    }
+
+    @Test
+    fun `never write shared or malformed color maps or restore over an IDEA refresh`() {
+        assertNull(LogRootColors.acquire(Manager(SharedGenerator())))
+        assertNull(LogRootColors.acquire(Manager(object {
+            val colorSpace2Colors = linkedMapOf("default" to mapOf("/app" to "bad"))
+        })))
+        assertNull(LogRootColors.acquire(Manager(object {
+            val colorSpace2Colors = object : LinkedHashMap<String, Map<String, Color>>() {
+                init { super.put("default", mapOf("/app" to Color.RED)) }
+                override fun put(key: String, value: Map<String, Color>): Map<String, Color>? =
+                    throw UnsupportedOperationException()
+            }
+        })))
+        val generator = object { val colorSpace2Colors = linkedMapOf("default" to mapOf("/app" to Color.RED)) }
+        val overlay = assertNotNull(LogRootColors.acquire(Manager(generator)))
+        overlay.apply(mapOf("/app" to 5))
+        val rebuilt = mapOf("/app" to Color.BLUE)
+        generator.colorSpace2Colors["default"] = rebuilt
+        overlay.release()
+        assertSame(rebuilt, generator.colorSpace2Colors["default"])
+    }
+
     @Test
     fun `shared log colors update both native consumers and restore on last tab close`() {
         val app = LocalFilePath("/app", true)

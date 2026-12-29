@@ -240,7 +240,7 @@ Do not block the EDT.
 
 * Kotlin
 * IntelliJ Platform Gradle Plugin
-* IntelliJ Platform sinceBuild 251
+* IntelliJ Platform sinceBuild 263.8311.190
 * Git4Idea
 * `./gradlew` is the only build entry point.
 
