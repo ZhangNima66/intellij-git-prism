@@ -19,7 +19,6 @@ import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.*
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.PopupHandler
-import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.TreeSpeedSearch
 import kotlinx.coroutines.*
 import java.awt.event.HierarchyEvent
@@ -55,6 +54,7 @@ internal class WorktreeFiles(
     private val opened = mutableMapOf<VirtualFile, Item>()
     private var lifetime: Disposable? = null
     private var scope: CoroutineScope? = null
+    private var colors: WorktreeFileColors? = null
     private var reveal: VirtualFile? = null
     private val selectedFile get() = (lastSelectedPathComponent as? Item)?.file?.takeIf { it.isValid }
 
@@ -69,8 +69,7 @@ internal class WorktreeFiles(
                 val file = (value as? Item)?.file?.takeIf { it.isValid } ?: return
                 icon = if (file.isDirectory) AllIcons.Nodes.Folder
                 else FileTypeManager.getInstance().getFileTypeByFileName(file.name).icon ?: AllIcons.FileTypes.Any_type
-                val color = if (file.isDirectory) null else status.getStatus(file).color
-                append(file.name, SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, color))
+                colors?.appendName(this, file) ?: append(file.name)
             }
         })
         TreeSpeedSearch.installOn(this, false) { it.lastPathComponent.toString() }
@@ -102,10 +101,17 @@ internal class WorktreeFiles(
         lifetime = visible
         val jobs = CoroutineScope(SupervisorJob() + Dispatchers.EDT)
         scope = jobs
+        val visibleColors = WorktreeFileColors(jobs, { status.getStatus(it).color }) { repaint() }
+        colors = visibleColors
         val connection = project.messageBus.connect(visible)
         status.addFileStatusListener(object : FileStatusListener {
-            override fun fileStatusesChanged() = repaint()
-            override fun fileStatusChanged(virtualFile: VirtualFile) = repaint()
+            override fun fileStatusesChanged() {
+                jobs.launch { visibleColors.invalidate() }
+            }
+
+            override fun fileStatusChanged(virtualFile: VirtualFile) {
+                jobs.launch { visibleColors.invalidate(virtualFile) }
+            }
         }, visible)
         connection.subscribe(git4idea.repo.GitRepository.GIT_REPO_CHANGE, git4idea.repo.GitRepositoryChangeListener {
             jobs.launch { onBranchChange() }
@@ -126,6 +132,7 @@ internal class WorktreeFiles(
     fun stop() {
         scope?.cancel()
         scope = null
+        colors = null
         lifetime?.let(Disposer::dispose)
         lifetime = null
         reveal = null
