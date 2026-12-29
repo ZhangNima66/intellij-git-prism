@@ -27,6 +27,38 @@ class WorktreeWatcherTest {
     }
 
     @Test
+    fun `metadata directories share one worker and ignore ordinary git activity`() {
+        val commonDir = Files.createTempDirectory("wt-metadata")
+        val worktrees = Files.createDirectory(commonDir.resolve("worktrees"))
+        val children = List(4) { Files.createDirectory(worktrees.resolve("linked-$it")) }
+        children.forEach { Files.writeString(it.resolve("gitdir"), "before") }
+        val executor = Executors.newSingleThreadExecutor()
+        val sync = CountDownLatch(1)
+        val watcher = WorktreeWatcher(executor, { sync.countDown() })
+        try {
+            watcher.start()
+            watcher.update(setOf(commonDir))
+            for (child in children) {
+                for (file in listOf("HEAD", "index", "index.lock", "gitdir.lock")) {
+                    val path = child.resolve(file)
+                    Files.writeString(path, "one")
+                    Files.writeString(path, "two")
+                    Files.delete(path)
+                }
+            }
+            assertFalse(sync.await(2500, TimeUnit.MILLISECONDS), "ordinary writes must not request a scan")
+
+            Files.writeString(children.last().resolve("gitdir"), "after")
+            assertTrue(sync.await(3, TimeUnit.SECONDS), "an in-place gitdir rewrite must be observed")
+        } finally {
+            watcher.dispose()
+            executor.shutdown()
+            commonDir.toFile().deleteRecursively()
+            assertTrue(executor.awaitTermination(3, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
     fun `waiting for worktrees ignores unrelated files and directories`() {
         val commonDir = Files.createTempDirectory("wt-common")
         val sync = CountDownLatch(1)

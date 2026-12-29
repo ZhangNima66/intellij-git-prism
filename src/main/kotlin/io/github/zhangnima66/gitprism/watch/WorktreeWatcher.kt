@@ -57,6 +57,8 @@ class WorktreeWatcher(
                 onStopped,
                 watchDeletes = target.watchingWorktrees,
                 awaitedDirectory = awaitedDirectory,
+                // A move rewrites <id>/gitdir without changing the entry in worktrees/.
+                childFileNames = if (target.watchingWorktrees) setOf("gitdir", "commondir", "locked") else emptySet(),
             )
         })(
             target.path,

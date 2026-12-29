@@ -2,10 +2,15 @@ package io.github.zhangnima66.gitprism.watch
 
 import java.nio.file.FileSystems
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
 import java.nio.file.StandardWatchEventKinds.ENTRY_DELETE
+import java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY
 import java.nio.file.StandardWatchEventKinds.OVERFLOW
+import java.nio.file.WatchEvent
+import java.nio.file.WatchKey
+import java.nio.file.WatchService
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -66,6 +71,7 @@ internal fun tryCreateDirectoryWatcher(
     onStopped: () -> Unit = {},
     watchDeletes: Boolean = true,
     awaitedDirectory: Path? = null,
+    childFileNames: Set<String> = emptySet(),
 ): (() -> Unit)? {
     if (!Files.isDirectory(directory)) return null
 
@@ -84,6 +90,10 @@ internal fun tryCreateDirectoryWatcher(
         runCatching { service.close() }
         return null
     }
+    // Register the parent first so creations during enumeration are queued on the same service.
+    val children = if (childFileNames.isEmpty()) null else {
+        ChildFileWatches(directory, service, childFileNames).apply { registerExisting() }
+    }
     val cancelled = AtomicBoolean(false)
     val worker = try {
         executor.submit {
@@ -97,7 +107,14 @@ internal fun tryCreateDirectoryWatcher(
                         break
                     }
 
-                    val changed = watchKey.pollEvents().any { event ->
+                    if (watchKey !== key) {
+                        if (children?.process(watchKey) == true && !cancelled.get()) onChange()
+                        continue
+                    }
+
+                    val events = watchKey.pollEvents()
+                    children?.update(events)
+                    val changed = events.any { event ->
                         when (event.kind()) {
                             OVERFLOW -> true // The expected creation event may have been lost.
                             ENTRY_CREATE -> awaitedDirectory == null ||
@@ -128,5 +145,59 @@ internal fun tryCreateDirectoryWatcher(
             worker.cancel(true)
             runCatching { service.close() }
         }
+    }
+}
+
+/** Watches selected files one level down. Only the parent key controls the worker's lifetime. */
+private class ChildFileWatches(
+    private val directory: Path,
+    private val service: WatchService,
+    private val fileNames: Set<String>,
+) {
+    private val keys = mutableMapOf<Path, WatchKey>()
+
+    fun registerExisting() {
+        val paths = try {
+            Files.newDirectoryStream(directory).use { it.toSet() }
+        } catch (_: Exception) {
+            return // Keep the parent watch even if the directory became inaccessible.
+        }
+        for (path in keys.keys - paths) keys.remove(path)?.cancel()
+        paths.forEach(::refresh)
+    }
+
+    fun update(events: List<WatchEvent<*>>) {
+        if (events.any { it.kind() == OVERFLOW }) {
+            registerExisting()
+            return
+        }
+        for (event in events) refresh(directory.resolve(event.context() as Path))
+    }
+
+    private fun refresh(path: Path) {
+        if (!Files.isDirectory(path, NOFOLLOW_LINKS)) {
+            keys.remove(path)?.cancel()
+            return
+        }
+        val key = try {
+            path.register(service, ENTRY_CREATE, ENTRY_DELETE, ENTRY_MODIFY)
+        } catch (_: Exception) {
+            return // One disappearing child must not stop the other watches.
+        }
+        val previous = keys.put(path, key)
+        if (previous !== key) previous?.cancel()
+    }
+
+    fun process(key: WatchKey): Boolean {
+        val path = key.watchable() as Path
+        if (keys[path] !== key) return false // A cancelled key can still be queued.
+        val changed = key.pollEvents().any { event ->
+            event.kind() == OVERFLOW || event.context().toString() in fileNames
+        }
+        if (key.reset()) return changed
+
+        keys.remove(path)
+        refresh(path)
+        return true
     }
 }
