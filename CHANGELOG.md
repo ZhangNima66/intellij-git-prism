@@ -2,6 +2,11 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [GitHub Releases](https://github.com/ZhangNima66/intellij-git-prism/releases)
 
+## 0.12.1
+
+- The Git toolbar now shows the branch of the worktree open in the current window, even after you open a file from another worktree or close all editors. The branches popup defaults to the same worktree. Git Log filters remain independent.
+- 修复打开其他工作区的文件或关闭所有编辑器后，顶栏可能显示其他工作区分支的问题。顶栏和分支弹窗默认选中当前窗口所属的工作区，Git Log 仍可独立筛选。
+
 ## 0.12.0
 
 - Open **Tools → Git Prism** to inspect worktrees, directory mappings and file watchers, or run a manual sync. Opening and refreshing the diagnostics window are read-only.
