@@ -2,6 +2,18 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [GitHub Releases](https://github.com/ZhangNima66/intellij-git-prism/releases)
 
+## 0.12.0
+
+- Open **Tools → Git Prism** to inspect worktrees, directory mappings and file watchers, or run a manual sync. Opening and refreshing the diagnostics window are read-only.
+- Choose `master`, `main` or a custom base for merged branch markers under **Settings → Tools → Git Prism → Git 提示**. Projects can override the defaults. Git Prism still checks `origin/master` first by default.
+- Moving, locking or unlocking a linked worktree now triggers a rescan. Existing directories keep their mappings when Git Prism cannot confirm a linked worktree, including submodules with missing metadata.
+- Git Log, Changes and branch popup enhancements can fall back to native controls independently when the IDE changes.
+
+- 在 **Tools → Git Prism** 查看工作树、目录映射和文件监听状态，或手动重新同步。打开和刷新诊断窗口只读取状态。
+- 在 **Settings → Tools → Git Prism → Git 提示** 为合并标记选择 `master`、`main` 或自定义基准，支持按项目覆盖。默认仍优先使用 `origin/master`。
+- 移动、锁定或解锁关联工作树后自动重新扫描。目录仍存在且无法确认为关联工作树时保留原映射，包括元数据缺失的子模块。
+- IDEA 界面发生变化时，Git Log、Changes 和分支弹窗中的增强功能可分别退回原生控件。
+
 ## 0.11.3
 
 - Git Log’s Worktree menu now shares multi-selection with Paths → Roots and preserves the branch filter. Uncheck all roots to show an empty log. The primary worktree appears first as `primary`, and root colors match across the log, file tree and commit details.
