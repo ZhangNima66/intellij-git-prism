@@ -52,14 +52,25 @@ class PluginDescriptorTest {
     }
 
     @Test
-    fun toolsContainsOneGroupWithTwoSettingsPages() {
+    fun worktreesUseTheProjectWindowAndAProjectLevelPreference() {
+        for ((element, type) in mapOf("projectViewPane" to "WorktreePane", "treeStructureProvider" to "ClaudeFolderFilter")) {
+            val implementation = elements(element).single().getAttribute("implementation")
+            assertEquals("$id.browser.$type", implementation)
+            Class.forName(implementation, false, javaClass.classLoader)
+        }
+        val page = elements("projectConfigurable").single { it.getAttribute("id") == "$id.worktrees" }
+        assertEquals("true", page.getAttribute("nonDefaultProject"))
+    }
+
+    @Test
+    fun toolsContainsOneGroupWithFeatureSettingsPages() {
         val pages = elements("applicationConfigurable") + elements("projectConfigurable")
         val root = pages.single { it.getAttribute("parentId") == "tools" }
         assertEquals(id, root.getAttribute("id"))
         assertEquals("Git Prism", root.getAttribute("displayName"))
         val children = pages.filter { it.getAttribute("parentId") == id }
-        assertEquals(listOf("AI Commit", "Git 提示"), children.map { it.getAttribute("displayName") })
-        assertEquals(listOf("$id.commit", "$id.hints"), children.map { it.getAttribute("id") })
+        assertEquals(listOf("AI Commit", "Git 提示", "工作树"), children.map { it.getAttribute("displayName") })
+        assertEquals(listOf("$id.commit", "$id.hints", "$id.worktrees"), children.map { it.getAttribute("id") })
         val hints = children.single { it.getAttribute("id") == "$id.hints" }
         assertEquals("projectConfigurable", hints.tagName)
         assertEquals("false", hints.getAttribute("nonDefaultProject"))

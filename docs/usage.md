@@ -75,6 +75,16 @@ The lower pane lists Git common directories and registered watch targets. Git Pr
 
 Choose **重新同步** in the window or **Tools → Git Prism → 重新同步工作树** to run the usual synchronization and see a fresh snapshot. Check any unreadable Git lists first. Command or parsing errors count as empty lists and can remove linked worktree mappings from IDEA. Working directories and Git configuration stay intact.
 
+## Browse worktree files
+
+When multiple mapped worktrees share a repository, choose **Worktrees** from the view menu at the top left of the **Project** window. It initially prefers a worktree outside the current window. Use the selector to switch directories and hover over it for the full path. The Git branch, Commit filter and Git Log filter stay unchanged.
+
+- Double-click a file or press Enter to edit it directly in its worktree. Colors and context actions follow IDEA’s Git status and native file support. Use **Show Diff** on modified files. IDEA determines whether **Local History** is available.
+- Folders load as you expand them. The tree omits `.git` and does not follow directory symlinks. Each worktree keeps its expanded folders for this session. Use the refresh button to reload open folders after external changes.
+- Git Prism adds no content roots or modules. Completion and navigation can use the current project's index. Open the other worktree separately for full code analysis on that branch.
+
+Under **Settings → Tools → Git Prism → 工作树**, you can hide the project’s `.claude/worktrees` folder in the native **Project** view. This project setting defaults to off. It hides the whole folder in that view, including unmapped files. It leaves files on disk, indexing exclusions and VCS mappings intact.
+
 ## Commit worktree filter
 
 When multiple mapped worktrees share a repository, **Worktree** appears next to View Options in the **Commit** toolbar. All roots are visible by default. The filter covers both **Changes** and **Unversioned Files**, even with repository grouping off.

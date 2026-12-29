@@ -10,16 +10,19 @@ import com.intellij.openapi.vcs.VcsMappingListener
 import com.intellij.openapi.vcs.changes.ChangesViewModifier
 import com.intellij.util.messages.Topic
 import git4idea.GitVcs
+import io.github.zhangnima66.gitprism.browser.WorktreePane
 import java.util.concurrent.atomic.AtomicBoolean
 
 private val rootStyles = UiFeature("worktree style updates")
 private val rootNames = UiFeature("worktree root names")
+private val browser = UiFeature("Worktrees project view")
 
 /** Optional project-local display names. Keep this independent of mapping reconciliation. */
 internal class WorktreeRootNames(private val project: Project) : Disposable {
     private val queued = AtomicBoolean()
     private var overlay: RootNameOverlay? = null
     private var aliasesUnavailable = false
+    private var browserVisible = false
     @Volatile private var stopped = false
 
     fun start() {
@@ -49,6 +52,12 @@ internal class WorktreeRootNames(private val project: Project) : Disposable {
         }.orEmpty()
         changesView.attempt {
             ChangesViewModifier.KEY.findExtension(WorktreeChangesView::class.java, project)?.update(styles)
+        }
+        if (styles.isNotEmpty() || browserVisible) {
+            browser.attempt {
+                WorktreePane.updateRoots(project, styles)
+                browserVisible = styles.isNotEmpty()
+            }
         }
         if (aliasesUnavailable || (styles.isEmpty() && overlay == null)) return
         aliasesUnavailable = rootNames.attempt {

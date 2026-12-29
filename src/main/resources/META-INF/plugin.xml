@@ -8,10 +8,11 @@
         <ul>
             <li>See inline blame and expand deleted lines alongside the current code.</li>
             <li>Identify merged branches and filter Git Log by worktree.</li>
-            <li>Review changes from linked worktrees in one Commit window.</li>
+            <li>Filter changes by worktree in the Commit window.</li>
+            <li>Browse and edit worktree files from the Project window without importing more modules.</li>
             <li>Generate editable Conventional Commit messages from checked changes using your own AI endpoint.</li>
         </ul>
-        Configure AI Commit and Git hints under Settings &gt; Tools &gt; Git Prism.
+        Configure AI Commit, Git hints and worktree visibility under Settings &gt; Tools &gt; Git Prism.
     ]]></description>
 
     <incompatible-with>worktreelens</incompatible-with>
@@ -31,6 +32,11 @@
         <projectConfigurable parentId="io.github.zhangnima66.gitprism" id="io.github.zhangnima66.gitprism.hints"
                              displayName="Git 提示" nonDefaultProject="false"
                              instance="io.github.zhangnima66.gitprism.ui.GitHintsConfigurable"/>
+        <projectConfigurable parentId="io.github.zhangnima66.gitprism" id="io.github.zhangnima66.gitprism.worktrees"
+                             displayName="工作树" nonDefaultProject="true"
+                             instance="io.github.zhangnima66.gitprism.browser.WorktreeConfigurable"/>
+        <projectViewPane implementation="io.github.zhangnima66.gitprism.browser.WorktreePane"/>
+        <treeStructureProvider implementation="io.github.zhangnima66.gitprism.browser.ClaudeFolderFilter" order="last"/>
         <notificationGroup id="Git Prism" displayType="BALLOON"/>
         <vcs.changes.changesViewModifier implementation="io.github.zhangnima66.gitprism.log.WorktreeChangesView" order="last"/>
         <customVcsLogUiFactoryProvider order="first" implementation="io.github.zhangnima66.gitprism.log.WorktreeLogUiProvider"/>

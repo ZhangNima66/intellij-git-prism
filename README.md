@@ -54,6 +54,8 @@ In **Commit → Worktree**, check one or more worktrees or hold ⌘ (Ctrl on Win
 
 <img src="assets/commit-window.png" width="490" alt="Changes grouped by four worktrees with branch labels">
 
+Choose **Worktrees** from the **Project** window’s view menu to browse files in another worktree. Double-click a file to edit it in this window without importing another project. [Browse worktree files](docs/usage.md#browse-worktree-files)
+
 Use **Git → Log → Worktree** to select one or more roots. The selection stays in sync with **Paths → Roots** and preserves the branch filter. Git Prism does not create, delete or switch worktrees. [Worktree guide](docs/usage.md#review-worktrees)
 
 ## Draft a commit message with AI (optional)
