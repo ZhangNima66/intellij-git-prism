@@ -29,13 +29,18 @@ class PluginDescriptorTest {
 
     @Test
     fun toolsContainsOneGroupWithTwoSettingsPages() {
-        val pages = elements("applicationConfigurable")
+        val pages = elements("applicationConfigurable") + elements("projectConfigurable")
         val root = pages.single { it.getAttribute("parentId") == "tools" }
         assertEquals(id, root.getAttribute("id"))
         assertEquals("Git Prism", root.getAttribute("displayName"))
         val children = pages.filter { it.getAttribute("parentId") == id }
         assertEquals(listOf("AI Commit", "Git 提示"), children.map { it.getAttribute("displayName") })
         assertEquals(listOf("$id.commit", "$id.hints"), children.map { it.getAttribute("id") })
+        val hints = children.single { it.getAttribute("id") == "$id.hints" }
+        assertEquals("projectConfigurable", hints.tagName)
+        assertEquals("false", hints.getAttribute("nonDefaultProject"))
+        Class.forName(hints.getAttribute("instance"), false, javaClass.classLoader)
+            .getConstructor(com.intellij.openapi.project.Project::class.java)
         for (page in pages) Class.forName(page.getAttribute("instance"), false, javaClass.classLoader)
     }
 }

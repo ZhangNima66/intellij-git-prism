@@ -28,9 +28,9 @@
         <applicationConfigurable parentId="io.github.zhangnima66.gitprism" id="io.github.zhangnima66.gitprism.commit"
                                  displayName="AI Commit"
                                  instance="io.github.zhangnima66.gitprism.commit.CommitConfigurable"/>
-        <applicationConfigurable parentId="io.github.zhangnima66.gitprism" id="io.github.zhangnima66.gitprism.hints"
-                                 displayName="Git 提示"
-                                 instance="io.github.zhangnima66.gitprism.ui.GitHintsConfigurable"/>
+        <projectConfigurable parentId="io.github.zhangnima66.gitprism" id="io.github.zhangnima66.gitprism.hints"
+                             displayName="Git 提示" nonDefaultProject="false"
+                             instance="io.github.zhangnima66.gitprism.ui.GitHintsConfigurable"/>
         <notificationGroup id="Git Prism" displayType="BALLOON"/>
         <vcs.changes.changesViewModifier implementation="io.github.zhangnima66.gitprism.log.WorktreeChangesView" order="last"/>
         <customVcsLogUiFactoryProvider order="first" implementation="io.github.zhangnima66.gitprism.log.WorktreeLogUiProvider"/>

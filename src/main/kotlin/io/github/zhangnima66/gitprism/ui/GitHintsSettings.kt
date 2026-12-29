@@ -1,57 +1,74 @@
 package io.github.zhangnima66.gitprism.ui
 
 import com.intellij.ide.util.PropertiesComponent
-import com.intellij.openapi.options.Configurable
+import com.intellij.openapi.options.ConfigurationException
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
-import com.intellij.ui.components.JBCheckBox
-import com.intellij.util.ui.JBUI
 import io.github.zhangnima66.gitprism.blame.InlineBlameService
+import io.github.zhangnima66.gitprism.branch.MergeTarget
 import io.github.zhangnima66.gitprism.branch.MergedBranchService
-import java.awt.BorderLayout
-import java.awt.GridLayout
-import javax.swing.JPanel
 
-internal object GitHintsSettings {
-    private const val BLAME = "inlineBlame"
-    private const val MERGED = "mergedBranches"
-    val blame get() = enabled(BLAME)
-    val merged get() = enabled(MERGED)
+private const val BLAME = "inlineBlame"
+private const val MERGED = "mergedBranches"
+private const val BASE = "gitprism.mergeBase"
+private const val REMOTE = "gitprism.preferRemote"
 
-    private fun enabled(key: String): Boolean {
-        val settings = PropertiesComponent.getInstance()
-        return settings.getValue("gitprism.$key")?.toBoolean() ?: settings.getBoolean("worktreelens.$key", true)
+private fun enabled(key: String, get: (String) -> String?): Boolean =
+    (get("gitprism.$key") ?: get("worktreelens.$key"))?.toBoolean() ?: true
+
+internal data class GitHintOptions(
+    val blame: Boolean = true,
+    val merged: Boolean = true,
+    val defaultBase: MergeTarget = MergeTarget(),
+    val projectBase: MergeTarget? = null,
+) {
+    val activeBase: MergeTarget? get() = if (merged) projectBase ?: defaultBase else null
+
+    fun save(setApp: (String, String) -> Unit, setProject: (String, String?) -> Unit) {
+        fun validate(label: String, target: MergeTarget) {
+            if (!target.isValid()) {
+                throw ConfigurationException("${label}无效。请输入分支名（如 develop 或 release/1.0），不含 origin/ 或 refs/ 前缀。")
+            }
+        }
+        validate("默认合并基准", defaultBase)
+        if (projectBase != null) validate("当前项目的合并基准", projectBase)
+
+        setApp("gitprism.$BLAME", blame.toString())
+        setApp("gitprism.$MERGED", merged.toString())
+        setApp(BASE, defaultBase.branch)
+        setApp(REMOTE, defaultBase.preferRemote.toString())
+        // Absence means follow the defaults, even if an explicit override used to match them.
+        setProject(BASE, projectBase?.branch)
+        setProject(REMOTE, projectBase?.preferRemote?.toString())
     }
 
-    fun update(showBlame: Boolean, showMerged: Boolean) {
-        val settings = PropertiesComponent.getInstance()
-        settings.setValue("gitprism.$BLAME", showBlame.toString())
-        settings.setValue("gitprism.$MERGED", showMerged.toString())
-        for (project in ProjectManager.getInstance().openProjects) {
-            project.getServiceIfCreated(InlineBlameService::class.java)?.configure()
-            project.getServiceIfCreated(MergedBranchService::class.java)?.configure()
+    companion object {
+        fun read(app: (String) -> String?, project: (String) -> String?): GitHintOptions {
+            fun base(get: (String) -> String?): MergeTarget? {
+                val branch = get(BASE) ?: return null
+                return MergeTarget(branch, get(REMOTE)?.toBooleanStrictOrNull() ?: true).takeIf { it.isValid() }
+            }
+            return GitHintOptions(enabled(BLAME, app), enabled(MERGED, app), base(app) ?: MergeTarget(), base(project))
         }
     }
 }
 
-internal class GitHintsConfigurable : Configurable {
-    private val blame = JBCheckBox("在当前行末显示提交作者、时间和摘要（Inline Blame）")
-    private val merged = JBCheckBox("标记已合并到 origin/master 的本地分支（无此引用时使用 master）")
+internal object GitHintsSettings {
+    val blame get() = enabled(BLAME, PropertiesComponent.getInstance()::getValue)
 
-    override fun getDisplayName() = "Git 提示"
-
-    override fun createComponent() = JPanel(BorderLayout()).apply {
-        add(JPanel(GridLayout(0, 1, 0, JBUI.scale(6))).apply {
-            add(blame)
-            add(merged)
-        }, BorderLayout.NORTH)
+    fun read(project: Project): GitHintOptions {
+        val local = if (project.isDefault) null else PropertiesComponent.getInstance(project)
+        return GitHintOptions.read(PropertiesComponent.getInstance()::getValue) { local?.getValue(it) }
     }
 
-    override fun isModified() = blame.isSelected != GitHintsSettings.blame || merged.isSelected != GitHintsSettings.merged
-
-    override fun reset() {
-        blame.isSelected = GitHintsSettings.blame
-        merged.isSelected = GitHintsSettings.merged
+    fun update(project: Project, options: GitHintOptions) {
+        val local = if (project.isDefault) null else PropertiesComponent.getInstance(project)
+        options.save(PropertiesComponent.getInstance()::setValue) { key, value ->
+            if (value == null) local?.unsetValue(key) else local?.setValue(key, value)
+        }
+        for (open in ProjectManager.getInstance().openProjects) {
+            open.getServiceIfCreated(InlineBlameService::class.java)?.configure()
+            open.getServiceIfCreated(MergedBranchService::class.java)?.configure()
+        }
     }
-
-    override fun apply() = GitHintsSettings.update(blame.isSelected, merged.isSelected)
 }

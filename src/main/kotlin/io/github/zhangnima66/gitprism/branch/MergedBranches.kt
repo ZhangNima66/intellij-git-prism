@@ -1,7 +1,20 @@
 package io.github.zhangnima66.gitprism.branch
 
+import git4idea.validators.GitRefNameValidator
 import io.github.zhangnima66.gitprism.util.realOrNormalized
 import java.nio.file.Path
+
+internal data class MergeTarget(val branch: String = "master", val preferRemote: Boolean = true) {
+    fun isValid(): Boolean = branch != "HEAD" && branch != "@" &&
+        !branch.startsWith("refs/") && !branch.startsWith("origin/") && ".lock/" !in branch &&
+        GitRefNameValidator.getInstance().checkInput(branch)
+
+    fun resolve(hasRemote: (String) -> Boolean, hasLocal: (String) -> Boolean): String? = when {
+        preferRemote && hasRemote("origin/$branch") -> "refs/remotes/origin/$branch"
+        hasLocal(branch) -> "refs/heads/$branch"
+        else -> null
+    }
+}
 
 internal data class MergedBranches(val base: String, val names: Set<String>)
 
@@ -11,23 +24,17 @@ internal fun <T> groupWorktreesByCommonDir(dirs: Map<T, Path>): Collection<List<
     return dirs.entries.groupBy({ it.value.realOrNormalized() }, { it.key }).values
 }
 
-internal fun mergeBase(hasRemote: Boolean, hasLocal: Boolean): String? = when {
-    hasRemote -> "refs/remotes/origin/master"
-    hasLocal -> "refs/heads/master"
-    else -> null
-}
-
 internal fun mergedArguments(base: String) = listOf("--merged=$base", "--format=%(refname)", "refs/heads/")
 
-internal fun mergedLocalNames(output: List<String>): Set<String> = output.asSequence()
+internal fun mergedLocalNames(output: List<String>, baseBranch: String): Set<String> = output.asSequence()
     .filter { it.startsWith("refs/heads/") }
     .map { it.removePrefix("refs/heads/") }
-    .filter { it.isNotEmpty() && it != "master" }
+    .filter { it.isNotEmpty() && it != baseBranch }
     .toSet()
 
 // A single row may represent several repositories. Never label a partial match.
 internal fun mergeHint(byRoot: Map<String, MergedBranches>, roots: List<String>, name: String): String? {
-    if (name == "master" || roots.isEmpty()) return null
+    if (roots.isEmpty()) return null
     val bases = linkedSetOf<String>()
     for (root in roots) {
         val merged = byRoot[root] ?: return null

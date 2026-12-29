@@ -5,6 +5,7 @@ package io.github.zhangnima66.gitprism.branch
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.util.PopupUtil
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.popup.PopupDispatcher
 import com.intellij.ui.popup.WizardPopup
@@ -94,7 +95,7 @@ internal class MergeRenderer(
                 label.border = MergeBorder(originalBorder, selected)
                 cell.toolTipText = when {
                     native.isNullOrBlank() -> hint
-                    native.contains("</html>") -> native.replace("</html>", "<br>$hint</html>")
+                    native.contains("</html>") -> native.replace("</html>", "<br>${StringUtil.escapeXmlEntities(hint)}</html>")
                     else -> "$native · $hint"
                 }
             }

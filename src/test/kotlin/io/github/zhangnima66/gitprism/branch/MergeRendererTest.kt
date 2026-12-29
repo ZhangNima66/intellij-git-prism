@@ -42,6 +42,20 @@ class MergeRendererTest {
     }
 
     @Test
+    fun customBaseIsLiteralTextEvenInANativeHtmlTooltip() {
+        SwingUtilities.invokeAndWait {
+            val label = SimpleColoredComponent().apply { toolTipText = "<html>master</html>" }
+            val native = TreeCellRenderer { _, _, _, _, _, _, _ -> label }
+            val renderer = MergeRenderer(native, listOf("repo"),
+                mapOf("repo" to MergedBranches("origin/team/a&b<1>", setOf("master"))))
+            renderer.getTreeCellRendererComponent(JTree(), GitLocalBranch("master"), false, false, true, 0, false)
+            assertEquals("<html>master<br>已合并到 origin/team/a&amp;b&lt;1&gt;</html>", label.toolTipText)
+            renderer.detach()
+            assertEquals("<html>master</html>", label.toolTipText)
+        }
+    }
+
+    @Test
     fun aReusedCellKeepsItsNativeTooltipAndDoesNotLeakTheMarkerToOtherRows() {
         SwingUtilities.invokeAndWait {
             val tree = JTree()

@@ -44,7 +44,7 @@ In the branches popup and Git Log sidebar, a gray merge icon means the base alre
 
 <img src="assets/screenshots/merged-branches.png" width="375" alt="Merge indicator beside the local branch named done">
 
-Git Prism checks the local snapshot of `origin/master`, then falls back to `master`. It never fetches or falls back to `main`. Squash merges and cherry-picks can leave a branch unmarked.
+By default, Git Prism checks the local snapshot of `origin/master`, then local `master`. It never fetches or switches to `main` automatically. In **Git 提示**, you can choose `main` or a custom branch, turn off remote preference, or [override the defaults for one project](docs/usage.md#inline-blame-and-merged-branches). Squash merges and cherry-picks can leave a branch unmarked.
 
 ## Review multiple worktrees in one window
 

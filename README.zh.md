@@ -44,7 +44,7 @@
 
 <img src="assets/screenshots/merged-branches.png" width="375" alt="分支弹窗中 done 旁的合并标记">
 
-基准优先使用本机的 `origin/master`，其次是 `master`。插件不会主动拉取，也不会自动改用 `main`。Squash 或 cherry-pick 后可能没有标记。
+默认先看本机的 `origin/master`，缺少时回退到本地 `master`，不会自动改用 `main`。在 **Git 提示** 里可以选 `main` 或自定义分支，设置是否优先使用远程分支，也可以[为当前项目单独设置基准](docs/usage.zh.md#当前行-blame-与分支合并标记)。插件不会主动拉取。Squash 或 cherry-pick 后可能没有标记。
 
 ## 在一个窗口查看多个工作树
 

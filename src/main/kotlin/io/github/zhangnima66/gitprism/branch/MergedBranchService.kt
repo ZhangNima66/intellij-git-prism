@@ -21,7 +21,7 @@ import javax.swing.SwingUtilities
 internal class MergedBranchService(private val project: Project, private val scope: CoroutineScope) : Disposable {
     // EDT only. Closed popups and log tabs must not be retained by the project.
     private val trees = WeakHashMap<JTree, List<String>>()
-    private var enabled = false
+    private var target: MergeTarget? = null
     private var refresh: Job? = null
     private var byRoot = emptyMap<String, MergedBranches>()
 
@@ -33,21 +33,22 @@ internal class MergedBranchService(private val project: Project, private val sco
     }
 
     fun configure() {
-        if (enabled == GitHintsSettings.merged) return
-        enabled = GitHintsSettings.merged
-        if (enabled) schedule() else {
-            refresh?.cancel()
-            byRoot = emptyMap()
-            updateTrees()
-        }
+        val next = GitHintsSettings.read(project).activeBase
+        if (target == next) return
+        target = next
+        refresh?.cancel()
+        // Discard markers for the old base before starting the new query.
+        byRoot = emptyMap()
+        updateTrees()
+        if (next != null) schedule(immediate = true)
     }
 
-    private fun schedule() {
+    private fun schedule(immediate: Boolean = false) {
         scope.launch(Dispatchers.EDT) {
-            if (!enabled) return@launch
+            val selected = target ?: return@launch
             refresh?.cancel()
             refresh = scope.launch(Dispatchers.EDT) {
-                delay(500)
+                if (!immediate) delay(500)
                 val dirs = GitRepositoryManager.getInstance(project).repositories
                     .filter { !it.isDisposed && it.root.isValid }
                     .associateWith { it.repositoryFiles.commonGitDir.toNioPath() }
@@ -56,13 +57,13 @@ internal class MergedBranchService(private val project: Project, private val sco
                 for (group in groups) {
                     val repos = group.filterNot { it.isDisposed }
                     val repo = repos.firstOrNull() ?: continue
-                    val base = mergeBase(
-                        repos.any { repo -> repo.branches.remoteBranches.any { it.name == "origin/master" } },
-                        repos.any { repo -> repo.branches.localBranches.any { it.name == "master" } },
+                    val base = selected.resolve(
+                        hasRemote = { name -> repos.any { repo -> repo.branches.remoteBranches.any { it.name == name } } },
+                        hasLocal = { name -> repos.any { repo -> repo.branches.localBranches.any { it.name == name } } },
                     ) ?: continue
                     val rows = project.hintQuery(repo.root, GitCommand.FOR_EACH_REF, mergedArguments(base)) ?: continue
                     val label = base.removePrefix("refs/remotes/").removePrefix("refs/heads/")
-                    val result = MergedBranches(label, mergedLocalNames(rows))
+                    val result = MergedBranches(label, mergedLocalNames(rows, selected.branch))
                     for (worktree in repos) next[worktree.root.path] = result
                 }
                 ensureActive()
@@ -86,7 +87,7 @@ internal class MergedBranchService(private val project: Project, private val sco
     private fun update(tree: JTree, roots: List<String>) {
         val old = tree.cellRenderer ?: return
         val delegate = if (old is MergeRenderer) old.detach() else old
-        tree.cellRenderer = if (enabled) MergeRenderer(delegate, roots, byRoot) else delegate
+        tree.cellRenderer = if (target != null) MergeRenderer(delegate, roots, byRoot) else delegate
     }
 
     override fun dispose() {

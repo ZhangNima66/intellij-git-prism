@@ -25,9 +25,15 @@ Both hints are on by default, including in single-repository projects. Toggle th
 
 - **Inline blame** shows the author, time and commit subject at the end of the current line. Dates follow your local calendar, displayed as `Today 14:32`, `Yesterday 16:20` or `2025-03-19`. Modified lines show `You • Uncommitted changes`. Scroll horizontally to read the hint on long lines. Labels are capped at 120 characters.
   Queries include unsaved edits and run after a 60 ms pause when moving between lines or a 300 ms pause after editing. The last 100 lines viewed in the active file are cached in memory. Hits appear immediately. Switching files, editing the document or changing HEAD invalidates the cache.
-- **Merged branches** have a small gray merge icon after their local branch names in the Git Log sidebar and the top Git branches popup, including Recent. Hover over a row to see the base. The plugin uses the local snapshot of `origin/master` and falls back to local `master` only if that ref is missing. It never fetches or pulls for these hints. A fetch in the IDE or terminal updates the markers once the IDE detects the change.
+- **Merged branches** have a small gray merge icon after their local branch names in the Git Log sidebar and the top Git branches popup, including Recent. Hover over a row to see the actual refs used.
 
-A marker requires the branch tip to be reachable from the base in every repository represented by the row. The plugin skips `master` itself, remote branches, tags and unknown states. Squash merges and cherry-picks may incorporate the changes without preserving the original commits, so those branches may remain unmarked.
+Configure the merge base in **Git 提示**. Click **Apply** or **OK** to refresh the markers.
+
+1. Under **默认合并基准** (default base), choose `master`, `main` or **自定义** (custom). Enter a short branch name such as `develop` or `release/1.0`, without an `origin/` or `refs/` prefix.
+2. **优先使用对应的远程分支** (prefer the corresponding remote branch) is on by default. Git Prism first checks the local snapshot of `origin/master`, then local `master` if that ref is missing. It never switches to `main` automatically. Choosing `main` checks `origin/main`, then `main`. Custom branches follow the same rule. Clear the checkbox to use only the named local branch. A repository with no matching base shows no markers.
+3. Clear **当前项目跟随默认设置** (follow defaults for this project) to override both options for the current project. Check it again and apply to remove the override and follow future default changes.
+
+Git Prism never fetches or pulls for these hints. Markers refresh when the IDE detects repository changes. Worktrees of the same repository share a single query. A marker requires the branch tip to be reachable from the base in every repository represented by the row. The plugin skips the selected base branch itself, remote branches, tags and unknown states. Squash merges and cherry-picks may incorporate the changes without preserving the original commits, so those branches may remain unmarked.
 
 ## AI commit messages (optional)
 

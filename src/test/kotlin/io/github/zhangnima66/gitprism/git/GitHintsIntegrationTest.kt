@@ -4,6 +4,7 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import io.github.zhangnima66.gitprism.blame.blameArguments
 import io.github.zhangnima66.gitprism.blame.parseBlame
+import io.github.zhangnima66.gitprism.branch.MergeTarget
 import io.github.zhangnima66.gitprism.branch.groupWorktreesByCommonDir
 import io.github.zhangnima66.gitprism.branch.mergedArguments
 import io.github.zhangnima66.gitprism.branch.mergedLocalNames
@@ -102,7 +103,7 @@ class GitHintsIntegrationTest {
     fun onlyFullyReachableLocalTipsAreMarkedAndANewCommitRemovesTheMark() {
         init()
         val remote = "refs/remotes/origin/master"
-        fun merged(base: String) = mergedLocalNames(git("for-each-ref", *mergedArguments(base).toTypedArray()))
+        fun merged(base: String) = mergedLocalNames(git("for-each-ref", *mergedArguments(base).toTypedArray()), "master")
         git("update-ref", remote, "HEAD")
         git("checkout", "-b", "feat/中文")
         git("commit", "--allow-empty", "-m", "topic")
@@ -113,5 +114,25 @@ class GitHintsIntegrationTest {
         assertEquals(setOf("feat/中文"), merged(remote))
         git("commit", "--allow-empty", "-m", "more")
         assertEquals(emptySet(), merged(remote))
+    }
+
+    @Test
+    fun customBranchUsesLocalTrackingSnapshotUntilItDisappears() {
+        init()
+        val target = MergeTarget("release/发布")
+        val remote = "refs/remotes/origin/${target.branch}"
+        git("update-ref", remote, "HEAD")
+        git("checkout", "-b", target.branch)
+        git("commit", "--allow-empty", "-m", "local only")
+        git("branch", "topic")
+        fun merged(base: MergeTarget): Set<String> {
+            val refs = git("for-each-ref", "--format=%(refname)")
+            val ref = base.resolve({ "refs/remotes/$it" in refs }, { "refs/heads/$it" in refs })!!
+            return mergedLocalNames(git("for-each-ref", *mergedArguments(ref).toTypedArray()), base.branch)
+        }
+        assertEquals(setOf("master"), merged(target))
+        assertEquals(setOf("master", "topic"), merged(target.copy(preferRemote = false)))
+        git("update-ref", "-d", remote)
+        assertEquals(setOf("master", "topic"), merged(target))
     }
 }
