@@ -2,6 +2,11 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [GitHub Releases](https://github.com/ZhangNima66/intellij-git-prism/releases)
 
+## 0.13.1
+
+- Fixed missing file names in **Project → Worktrees** when plugins such as `.ignore` check file status. Names appear immediately, and Git status colors update in the background.
+- 修复启用 `.ignore` 等插件后 **Project → Worktrees** 可能只显示图标的问题。文件名立即显示，Git 状态颜色在后台查询完成后更新。
+
 ## 0.13.0
 
 - Filter **Changes** and **Unversioned Files** together in **Commit → Worktree**. Native Commit and AI Commit use the checked changes in the visible scope. Git Log keeps its own filter.
