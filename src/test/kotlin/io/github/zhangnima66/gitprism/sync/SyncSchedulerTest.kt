@@ -3,6 +3,7 @@ package io.github.zhangnima66.gitprism.sync
 import io.github.zhangnima66.gitprism.watch.WorktreeWatchUpdater
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -14,6 +15,84 @@ class SyncSchedulerTest {
     private var syncCount = AtomicInteger(0)
     private var watcherUpdates = mutableListOf<Set<Path>>()
     private var syncLatch: CountDownLatch? = null
+
+    @Test
+    fun `manual result survives debounce and retries and arrives after watcher update`() {
+        val dirs = setOf(Path.of("/a"))
+        val (sched, exec) = setup { SynchronizationOutcome(dirs, true, syncCount.get() == 1) }
+        val completed = CompletableFuture<Pair<SynchronizationOutcome, List<Set<Path>>>>()
+        try {
+            sched.requestSync(5000) { completed.complete(it.getOrThrow() to watcherUpdates.toList()) }
+            sched.requestSync(0)
+            assertEquals(SynchronizationOutcome(dirs, true, false) to listOf(dirs), completed.get(3, TimeUnit.SECONDS))
+            assertEquals(2, syncCount.get())
+        } finally {
+            sched.dispose()
+            exec.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `an earlier in-flight sync cannot complete a later manual request`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val (sched, exec) = setup {
+            started.countDown()
+            release.await(3, TimeUnit.SECONDS)
+            SynchronizationOutcome(emptySet(), syncCount.get() == 2, false)
+        }
+        val completed = CompletableFuture<SynchronizationOutcome>()
+        try {
+            sched.requestSync(0)
+            assertTrue(started.await(3, TimeUnit.SECONDS))
+            sched.requestSync(0) { completed.complete(it.getOrThrow()) }
+            release.countDown()
+            assertTrue(completed.get(3, TimeUnit.SECONDS).applied)
+        } finally {
+            release.countDown()
+            sched.dispose()
+            exec.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `disposing during a manual scan drops the callback`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val (sched, exec) = setup {
+            started.countDown()
+            release.await(3, TimeUnit.SECONDS)
+            SynchronizationOutcome(emptySet(), false, false)
+        }
+        val completions = AtomicInteger()
+        try {
+            sched.requestSync(0) { completions.incrementAndGet() }
+            assertTrue(started.await(3, TimeUnit.SECONDS))
+            sched.dispose()
+            release.countDown()
+            exec.shutdown()
+            assertTrue(exec.awaitTermination(3, TimeUnit.SECONDS))
+            assertEquals(0, completions.get())
+        } finally {
+            release.countDown()
+            sched.dispose()
+            exec.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `manual result reports exhausted retries without claiming success`() {
+        val (sched, exec) = setup(maxRescanAttempts = 0) { error("failed") }
+        val completed = CompletableFuture<Result<SynchronizationOutcome>>()
+        try {
+            sched.requestSync(0) { completed.complete(it) }
+            assertEquals("failed", completed.get(3, TimeUnit.SECONDS).exceptionOrNull()?.message)
+            assertTrue(watcherUpdates.isEmpty())
+        } finally {
+            sched.dispose()
+            exec.shutdownNow()
+        }
+    }
 
     @Test
     fun `debounce coalesces multiple requests`() {
@@ -83,6 +162,7 @@ class SyncSchedulerTest {
     }
 
     private fun setup(
+        maxRescanAttempts: Int = 3,
         outcome: () -> SynchronizationOutcome = { SynchronizationOutcome(emptySet(), false, false) },
     ): Pair<SyncScheduler, java.util.concurrent.ScheduledExecutorService> {
         syncCount = AtomicInteger(0)
@@ -99,6 +179,6 @@ class SyncSchedulerTest {
             }
             override fun start() {}
         }
-        return SyncScheduler(exec, sync, watcher, 50) to exec
+        return SyncScheduler(exec, sync, watcher, 50, maxRescanAttempts) to exec
     }
 }

@@ -14,6 +14,12 @@ data class SynchronizationOutcome(
     val rescanRequired: Boolean,
 )
 
+internal data class MappingPreview(
+    val mappings: List<VcsRootMapping>,
+    val scan: RepositoryScanResult,
+    val plan: List<VcsRootMapping>?,
+)
+
 class WorktreeSynchronizationEngine(
     private val mappingStore: VcsRootMappingStore,
     private val discoverGitRoots: () -> List<Path>,
@@ -25,18 +31,31 @@ class WorktreeSynchronizationEngine(
     private val prepareNewRoot: (Path) -> Unit = {},
 ) {
     fun synchronize(): SynchronizationOutcome {
-        if (isDisposed()) return SynchronizationOutcome(emptySet(), false, false)
-
-        val snapshot = captureSnapshot()
-        val scan = scanRepositories(snapshot.scanRoots)
-        val plan = buildMappingPlan(snapshot.mappings, scan)
-            ?: return SynchronizationOutcome(scan.commonDirs, false, false)
+        val (mappings, scan, plan) = scanAndPlan() ?: return SynchronizationOutcome(emptySet(), false, false)
+        if (plan == null) return SynchronizationOutcome(scan.commonDirs, false, false)
         // Resolve new paths before setDirectoryMappings asks VFS for them on the EDT.
-        gitRootsFromMappings(plan - snapshot.mappings.toSet()).forEach(prepareNewRoot)
-        return applyPlan(snapshot.mappings, plan, scan.commonDirs)
+        gitRootsFromMappings(plan - mappings.toSet()).forEach(prepareNewRoot)
+        return applyPlan(mappings, plan, scan.commonDirs)
     }
 
-    private fun captureSnapshot(): SynchronizationSnapshot = onEdt {
+    /** Read-only, including when the plan contains new roots. */
+    internal fun preview(): MappingPreview? {
+        val preview = scanAndPlan() ?: return null
+        val current = onEdt { if (isDisposed()) null else mappingStore.getMappings() } ?: return null
+        check(current == preview.mappings) { "扫描期间 IDEA 目录映射已变化，请刷新诊断。" }
+        return preview
+    }
+
+    private fun scanAndPlan(): MappingPreview? {
+        if (isDisposed()) return null
+        val snapshot = captureSnapshot() ?: return null
+        val scan = scanRepositories(snapshot.scanRoots)
+        if (isDisposed()) return null
+        return MappingPreview(snapshot.mappings, scan, buildMappingPlan(snapshot.mappings, scan))
+    }
+
+    private fun captureSnapshot(): SynchronizationSnapshot? = onEdt {
+        if (isDisposed()) return@onEdt null
         // IDEA VCS API 遵循平台线程约定，roots 发现与 mappings 快照在同一 EDT 块内读取。
         val discoveredRoots = discoverGitRoots().toList()
         val mappings = mappingStore.getMappings().toList()

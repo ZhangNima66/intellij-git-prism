@@ -38,6 +38,21 @@
         <postStartupActivity implementation="io.github.zhangnima66.gitprism.service.GitPrismStartupActivity"/>
     </extensions>
     <actions>
+        <group id="GitPrism.Tools" text="Git Prism" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="GitPrism.WorktreeDiagnostics"
+                    class="io.github.zhangnima66.gitprism.diagnostics.WorktreeDiagnosticsAction"
+                    text="Git Prism 工作树诊断…" description="只读查看 Git 工作树、IDEA 目录映射与文件监听">
+                <override-text place="MainMenu" text="工作树诊断…"/>
+                <synonym text="Git Prism Worktree Diagnostics"/>
+            </action>
+            <action id="GitPrism.ResyncWorktrees"
+                    class="io.github.zhangnima66.gitprism.diagnostics.ResyncWorktreesAction"
+                    text="Git Prism 重新同步工作树" description="同步 IDEA 目录映射并显示最新的工作树诊断">
+                <override-text place="MainMenu" text="重新同步工作树"/>
+                <synonym text="Git Prism Resync Worktrees"/>
+            </action>
+        </group>
         <action id="GitPrism.AnnotateIncludingDeleted" class="io.github.zhangnima66.gitprism.deleted.AnnotateIncludingDeletedAction"
                 text="Annotate with Git Blame (Include Deleted Lines)">
             <add-to-group group-id="EditorGutterVcsPopupMenu" anchor="after" relative-to-action="Annotate"/>

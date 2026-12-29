@@ -28,6 +28,18 @@ class PluginDescriptorTest {
     }
 
     @Test
+    fun worktreeActionsAreAvailableInTools() {
+        val group = elements("group").single { it.getAttribute("id") == "GitPrism.Tools" }
+        assertEquals("Git Prism", group.getAttribute("text"))
+        assertEquals("ToolsMenu", (group.getElementsByTagName("add-to-group").item(0) as Element).getAttribute("group-id"))
+        for (name in listOf("WorktreeDiagnostics", "ResyncWorktrees")) {
+            val action = elements("action").single { it.getAttribute("id") == "GitPrism.$name" }
+            assertEquals(group, action.parentNode)
+            assertEquals("$id.diagnostics.${name}Action", action.getAttribute("class"))
+        }
+    }
+
+    @Test
     fun toolsContainsOneGroupWithTwoSettingsPages() {
         val pages = elements("applicationConfigurable") + elements("projectConfigurable")
         val root = pages.single { it.getAttribute("parentId") == "tools" }

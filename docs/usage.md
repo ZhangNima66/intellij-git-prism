@@ -67,6 +67,14 @@ When you close a project or quit IDEA normally, Git Prism removes mappings for l
 
 Git Prism leaves closed projects untouched. To clean up mappings from older versions, reopen the project with Git Prism enabled and close it normally. After an unexpected exit or if Git4Idea has not recognized a directory, check Settings → Version Control → Directory Mappings for remaining entries.
 
+## Diagnose and resync worktrees
+
+Open **Tools → Git Prism → 工作树诊断…** or search for `Git Prism Worktree Diagnostics` in **Find Action**. Match the repository numbers to compare Git's worktrees and resolved paths with IDEA Directory Mappings. **新增** and **移除** preview mapping additions and removals. Opening the window and clicking **刷新** (Refresh) each read one snapshot without polling.
+
+The lower pane lists Git common directories and registered watch targets. Git Prism watches the common directory while waiting for `worktrees` to appear. **未注册** means no registration was found. **未知** means registration information is unavailable. Registration alone cannot confirm event delivery.
+
+Choose **重新同步** in the window or **Tools → Git Prism → 重新同步工作树** to run the usual synchronization and see a fresh snapshot. Check any unreadable Git lists first. Command or parsing errors count as empty lists and can remove linked worktree mappings from IDEA. Working directories and Git configuration stay intact.
+
 ## Git Log filter
 
 When two or more mapped worktrees share a repository, **Worktree** appears before **Branch** in Git → Log. It lists the same roots as **Paths → Roots** and shares the selection in the current tab. Each worktree shows its checked-out branch or short detached HEAD revision.

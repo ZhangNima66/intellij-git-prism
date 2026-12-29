@@ -11,6 +11,7 @@ data class RepositoryScanResult(
     val primaryWorktreePaths: Set<Path> = emptySet(),
     val invalidRootPaths: Set<Path> = emptySet(),
     val invalidWorktreePaths: Set<Path> = emptySet(),
+    val inspections: List<RepositoryInspection> = emptyList(),
 )
 
 sealed interface RepositoryInspection {
@@ -68,9 +69,11 @@ class GitRepositoryScanner(
 
     fun scan(ideaGitRoots: Collection<Path>): RepositoryScanResult {
         val roots = ideaGitRoots.map { it.normalized() }.distinct()
+        val unresolved = mutableListOf<RepositoryInspection.Invalid>()
         val classifications = roots.map { root ->
             inspectRoot(root) ?: run {
                 onError(root, IllegalArgumentException("Invalid git root: $root"))
+                unresolved += RepositoryInspection.Invalid(root, "Unable to resolve Git root")
                 GitRootClassification(root, null)
             }
         }
@@ -78,7 +81,7 @@ class GitRepositoryScanner(
         val repositoryScans = scanRepositories(classifications)
         val structurallyInvalidRoots = rootPartition.invalidRootPaths
             .filterTo(linkedSetOf(), ::isStructurallyInvalidRoot)
-        return aggregateRepositoryScans(structurallyInvalidRoots, repositoryScans)
+        return aggregateRepositoryScans(structurallyInvalidRoots, repositoryScans, unresolved)
     }
 
     private fun inspectRoot(root: Path): GitRootClassification? = runCatching {
@@ -131,6 +134,7 @@ class GitRepositoryScanner(
     private fun aggregateRepositoryScans(
         invalidRootPaths: Set<Path>,
         scans: Collection<RepositoryRootGroup>,
+        unresolved: List<RepositoryInspection.Invalid>,
     ): RepositoryScanResult {
         val commonDirs = linkedSetOf<Path>()
         val primaryWorktreePaths = linkedSetOf<Path>()
@@ -158,6 +162,7 @@ class GitRepositoryScanner(
             primaryWorktreePaths = primaryWorktreePaths,
             invalidRootPaths = invalidRoots,
             invalidWorktreePaths = invalidWorktreePaths,
+            inspections = scans.map { it.scan } + unresolved,
         )
     }
 

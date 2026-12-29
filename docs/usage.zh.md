@@ -67,6 +67,14 @@ Git Prism 使用独立 ID `io.github.zhangnima66.gitprism`。请先停用 Worktr
 
 插件不会扫描已关闭项目的配置文件。旧版本留下的映射可在插件启用时重新打开项目并正常关闭来清理。异常退出或尚未识别的目录仍可能留下映射，可在 Settings → Version Control → Directory Mappings 中检查。
 
+## 工作树诊断与重新同步
+
+打开 **Tools → Git Prism → 工作树诊断…**，或在 **Find Action** 中搜索 `Git Prism Worktree Diagnostics`。窗口按仓库编号对照 Git 列出的工作树、真实路径与 IDEA Directory Mappings。**新增**和**移除**是当前快照预计的映射变化。打开和**刷新**都只读取一次，不轮询。
+
+下方列出仓库公共目录和实际注册的监听路径。等待 `worktrees` 创建时监听公共目录。`未注册` 表示当前没有对应记录，`未知` 表示无法取得监听状态。注册记录无法保证每个文件事件都会送达。
+
+点击**重新同步**，或选择 **Tools → Git Prism → 重新同步工作树**，按自动同步的规则重新扫描并更新映射，随后显示重新读取的结果。若 Git 列表无法确认，请先检查仓库。命令或解析失败按空列表参与同步，可能移除关联工作树的 IDEA 映射。工作目录和 Git 配置保持不变。
+
 ## Git Log 过滤
 
 同一仓库有多个已映射工作区时，**Git → Log** 的搜索框与 Branch 之间会出现 **Worktree**。它与 **Paths → Roots** 共用当前标签页的根目录筛选，列出相同的根目录。工作区名称后显示当前分支或游离 HEAD 的短提交号。

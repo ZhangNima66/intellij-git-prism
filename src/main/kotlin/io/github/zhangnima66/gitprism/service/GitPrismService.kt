@@ -16,12 +16,15 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import git4idea.repo.GitRepositoryManager
 import io.github.zhangnima66.gitprism.blame.InlineBlameService
 import io.github.zhangnima66.gitprism.branch.MergedBranchService
+import io.github.zhangnima66.gitprism.diagnostics.WorktreeDiagnosticsDialog
+import io.github.zhangnima66.gitprism.diagnostics.worktreeDiagnostics
 import io.github.zhangnima66.gitprism.git.GitRepositoryScanner
 import io.github.zhangnima66.gitprism.git.GitRootKind
 import io.github.zhangnima66.gitprism.git.GitWorktreeRootClassifier
 import io.github.zhangnima66.gitprism.git.IntellijGitCommandRunner
 import io.github.zhangnima66.gitprism.log.WorktreeRootNames
 import io.github.zhangnima66.gitprism.sync.SyncScheduler
+import io.github.zhangnima66.gitprism.sync.SynchronizationOutcome
 import io.github.zhangnima66.gitprism.sync.WorktreeMappingLifecycle
 import io.github.zhangnima66.gitprism.sync.WorktreeSynchronizationEngine
 import io.github.zhangnima66.gitprism.vcs.ProjectLevelGitRootProvider
@@ -40,6 +43,9 @@ class GitPrismService(private val project: Project) : Disposable {
     private var watcher: WorktreeWatcher? = null
     private var syncExecutor: ScheduledExecutorService? = null
     private var watchExecutor: ExecutorService? = null
+    private lateinit var engine: WorktreeSynchronizationEngine
+    @Volatile private var vcsReady = false
+    @Volatile private var diagnosticsDialog: WorktreeDiagnosticsDialog? = null
     private val mappingStore = ProjectLevelVcsMappingStore(project)
     private val lifecycle = WorktreeMappingLifecycle(mappingStore) {
         GitRepositoryManager.getInstance(project).repositories.mapNotNullTo(mutableSetOf()) { repository ->
@@ -72,7 +78,7 @@ class GitPrismService(private val project: Project) : Disposable {
             syncExecutor = syncExec
             watchExecutor = watchExec
 
-            val engine = WorktreeSynchronizationEngine(
+            engine = WorktreeSynchronizationEngine(
                 mappingStore = mappingStore,
                 discoverGitRoots = ProjectLevelGitRootProvider(project)::getRoots,
                 scanRepositories = scanner::scan,
@@ -95,6 +101,7 @@ class GitPrismService(private val project: Project) : Disposable {
         listenForShutdown()
         startWatcherSafely()
         ProjectLevelVcsManager.getInstance(project).runAfterInitialization {
+            vcsReady = true
             scheduleSyncNow()
         }
 
@@ -114,6 +121,34 @@ class GitPrismService(private val project: Project) : Disposable {
     }
 
     private fun isStarted(): Boolean = synchronized(lock) { started && !lifecycle.paused }
+
+    internal fun canDiagnose() = vcsReady && !project.isDisposed && isStarted() && diagnosticsDialog?.busy != true
+
+    /** Invoked on the EDT by the Tools actions and the modeless dialog. */
+    internal fun showDiagnostics(resync: Boolean) {
+        if (!canDiagnose()) return
+        val executor = syncExecutor ?: return
+        val scheduler = syncScheduler ?: return
+        val dialog = diagnosticsDialog ?: WorktreeDiagnosticsDialog(project, ::showDiagnostics).also {
+            diagnosticsDialog = it
+            Disposer.register(it.disposable) { diagnosticsDialog = null }
+            it.show()
+        }
+        dialog.begin(resync)
+
+        fun refresh(sync: Result<SynchronizationOutcome>?) {
+            if (diagnosticsDialog !== dialog || project.isDisposed) return
+            val report = runCatching {
+                val preview = checkNotNull(engine.preview()) { "项目正在关闭" }
+                worktreeDiagnostics(preview, watcher?.registeredTargets())
+            }
+            ApplicationManager.getApplication().invokeLater({
+                if (!project.isDisposed && diagnosticsDialog === dialog) dialog.finish(sync, report)
+            }, ModalityState.nonModal())
+        }
+
+        if (resync) scheduler.requestSync(0, ::refresh) else executor.execute { refresh(null) }
+    }
 
     private fun listenForShutdown() {
         val app = ApplicationManager.getApplication()
@@ -181,6 +216,12 @@ class GitPrismService(private val project: Project) : Disposable {
             watchExecutor = null
         }
         sched?.dispose()
+        val dialog = diagnosticsDialog
+        if (dialog != null) {
+            val app = ApplicationManager.getApplication()
+            val close = { if (!dialog.isDisposed) dialog.doCancelAction() }
+            if (app.isDispatchThread) close() else app.invokeLater(close, ModalityState.any())
+        }
         watcher?.dispose()
         syncExec?.shutdownNow()
         watchExec?.shutdownNow()

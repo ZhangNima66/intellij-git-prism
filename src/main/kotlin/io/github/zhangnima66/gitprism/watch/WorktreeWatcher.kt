@@ -25,6 +25,14 @@ class WorktreeWatcher(
     private var started = false
     @Volatile private var disposed = false
 
+    /** Registration snapshot only. A missing entry is not evidence of a working watch. */
+    internal fun registeredTargets(): Map<Path, Path>? = synchronized(lock) {
+        if (!started || disposed) return null
+        entries.mapValues { (commonDir, entry) ->
+            if (entry.watchingWorktrees) commonDir.resolve("worktrees") else commonDir
+        }
+    }
+
     override fun update(activeCommonDirs: Set<Path>) {
         val normalizedActive = activeCommonDirs.mapTo(linkedSetOf()) { it.toAbsolutePath().normalize() }
         synchronized(lock) {

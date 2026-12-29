@@ -10,6 +10,7 @@ import kotlin.io.path.createDirectories
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WorktreeWatcherTest {
@@ -55,6 +56,39 @@ class WorktreeWatcherTest {
             executor.shutdown()
             commonDir.toFile().deleteRecursively()
             assertTrue(executor.awaitTermination(3, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun `snapshot reports actual targets and excludes failed and stopped registrations`() {
+        val common = Files.createTempDirectory("wt-snapshot")
+        val parent = Files.createDirectory(common.resolve("parent"))
+        val failed = Files.createDirectory(common.resolve("failed"))
+        val worktrees = Files.createDirectory(common.resolve("worktrees"))
+        val executor = Executors.newCachedThreadPool()
+        val stops = mutableMapOf<Path, () -> Unit>()
+        val watcher = WorktreeWatcher(executor, {}, createWatcher = { path, _, _, stopped ->
+            if (path == failed) null else {
+                stops[path] = stopped
+                val cancel: () -> Unit = {}
+                cancel
+            }
+        })
+        try {
+            watcher.update(setOf(common, parent, failed))
+            assertNull(watcher.registeredTargets())
+            watcher.start()
+            val before = watcher.registeredTargets()
+            assertEquals(mapOf(common to worktrees, parent to parent), before)
+            stops.getValue(worktrees)()
+            assertEquals(mapOf(parent to parent), watcher.registeredTargets())
+            assertEquals(worktrees, before?.get(common))
+            watcher.dispose()
+            assertNull(watcher.registeredTargets())
+        } finally {
+            watcher.dispose()
+            executor.shutdownNow()
+            common.toFile().deleteRecursively()
         }
     }
 
