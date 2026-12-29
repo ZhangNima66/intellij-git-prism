@@ -92,6 +92,10 @@ When two or more mapped worktrees share a repository, **Worktree** appears befor
 
 ## Open a worktree
 
+When several worktrees of the same repository are mapped, the Git button in the main toolbar shows the branch of the worktree containing the project directory. Opening a file from another worktree, closing every editor or changing the Git Log filter keeps that selection. Opening a linked worktree in its own window shows its own branch.
+
+The branches popup defaults to the worktree shown in the toolbar. You can still expand another worktree to act on it. Git Log and file menus keep their own targets. Independent repositories and submodules follow the usual IDEA selection rules.
+
 The worktree submenu in the Git branches popup matches the parent menu height within the available screen area. It opens Recent and Local by default. All worktree submenus in the same project share the last expanded or collapsed state of Recent, Local and Remote. Only these display preferences are saved.
 
 In the Git branches popup, expand a different mapped worktree and choose **Open Worktree** at the top of its submenu. The plugin matches the full path and delegates to the native Worktrees action. The current root, unrelated repositories and unresolved targets have no shortcut. Opening the primary root from a linked project requires an existing primary mapping.

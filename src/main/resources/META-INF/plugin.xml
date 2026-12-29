@@ -38,6 +38,8 @@
         <postStartupActivity implementation="io.github.zhangnima66.gitprism.service.GitPrismStartupActivity"/>
     </extensions>
     <actions>
+        <action id="main.toolbar.git.Branches" overrides="true"
+                class="io.github.zhangnima66.gitprism.branch.WindowBranchAction"/>
         <group id="GitPrism.Tools" text="Git Prism" popup="true">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
             <action id="GitPrism.WorktreeDiagnostics"

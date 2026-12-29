@@ -22,9 +22,21 @@ class PluginDescriptorTest {
         assertEquals("ZhangNima66", elements("vendor").single().textContent)
         assertEquals("Git Prism", elements("notificationGroup").single().getAttribute("id"))
         for (action in elements("action")) {
-            assertTrue(action.getAttribute("id").startsWith("GitPrism."))
+            if (action.getAttribute("overrides") == "true") {
+                assertEquals("main.toolbar.git.Branches", action.getAttribute("id"))
+            } else {
+                assertTrue(action.getAttribute("id").startsWith("GitPrism."))
+            }
             Class.forName(action.getAttribute("class"), false, javaClass.classLoader)
         }
+    }
+
+    @Test
+    fun onlyTheMainToolbarBranchWidgetIsOverridden() {
+        val widget = elements("action").single { it.getAttribute("overrides") == "true" }
+        assertEquals("main.toolbar.git.Branches", widget.getAttribute("id"))
+        assertEquals("$id.branch.WindowBranchAction", widget.getAttribute("class"))
+        assertEquals(0, widget.getElementsByTagName("add-to-group").length)
     }
 
     @Test

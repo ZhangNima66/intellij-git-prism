@@ -45,6 +45,7 @@ Compare `verification-verdict.txt` and the three API usage lists with the previo
 | Git Log | Open two tabs. Confirm Worktree and Paths → Roots share the tab's selection. Check HEAD, text, single, multiple, no roots and reset. / 开两个标签页，确认各自独立。切换单选、多选、取消全选和重置，检查 Worktree 与 Paths → Roots 同步且保留 HEAD 和文本筛选。 |
 | Show History | Check file and directory history in both worktrees. Inspect the repository and branch in the reset dialog, then cancel. / 在两个工作树分别查看文件和目录历史，检查同一提交在各根下的引用与操作目标。打开 Reset 对话框核对仓库及分支后取消。 |
 | Log & Commit | Expand and collapse the root column, change selections and close one tab. Check labels, colors, file grouping and unrelated roots. / 展开和收起根列，切换筛选后关闭一个标签页。检查剩余页列宽、别名、详情配色及 Commit 文件归属，独立仓库保留原样。 |
+| Git toolbar | In each worktree window, filter Log to the other worktree, open a file from it and close all editors. At each step, check the visible branch button and click it to verify the selected repository. / 主工作区和关联工作区各开一个窗口。在每个窗口把 Log 筛到另一个工作区，打开对方文件，再关闭所有编辑器。每一步都检查顶栏按钮文字并点开弹窗，确认默认仓库始终对应本窗口。 |
 | Branches | Reopen the popup and submenu. Check native actions, tooltips, merge markers and Open Worktree targets. / 反复打开分支弹窗和子菜单，核对原生操作、提示、合并标记及 Open Worktree 目标。检查 `idea.log` 是否有重复告警或取消异常被记录。 |
 
 If an enhancement is unavailable, check the native control still works and other enhancements stay usable. / 某项增强不可用时，确认对应原生控件仍可用，其他增强正常，关闭再打开没有重复按钮或残留标记。
