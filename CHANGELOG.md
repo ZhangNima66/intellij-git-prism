@@ -2,6 +2,11 @@
 
 [English](README.md) · [简体中文](README.zh.md) · [GitHub Releases](https://github.com/ZhangNima66/intellij-git-prism/releases)
 
+## 0.14.0
+
+- Use **Show Diff from Merge Base** to review either of two selected branches in Git Log or the current branch from the toolbar’s Git popup. The native file tree shows committed changes only.
+- 在 Git Log 双选分支后使用 **Show Diff from Merge Base** 审查其中任一分支，或从顶栏 Git 弹窗审查当前分支。原生文件树仅展示已提交的变化。
+
 ## 0.13.1
 
 - Fixed missing file names in **Project → Worktrees** when plugins such as `.ignore` check file status. Names appear immediately, and Git status colors update in the background.
