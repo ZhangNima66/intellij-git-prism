@@ -8,6 +8,7 @@
         <ul>
             <li>See inline blame and expand deleted lines alongside the current code.</li>
             <li>Identify merged branches and filter Git Log by worktree.</li>
+            <li>Review committed file changes from the merge base of two branches.</li>
             <li>Filter changes by worktree in the Commit window.</li>
             <li>Browse and edit worktree files from the Project window without importing more modules.</li>
             <li>Generate editable Conventional Commit messages from checked changes using your own AI endpoint.</li>
@@ -72,6 +73,10 @@
         <action id="GitPrism.GenerateCommit" class="io.github.zhangnima66.gitprism.commit.GenerateCommitAction"
                 text="Generate Commit Message (Git Prism)" icon="/icons/aiCommit.svg">
             <add-to-group group-id="Vcs.MessageActionGroup" anchor="first"/>
+        </action>
+        <action id="GitPrism.ReviewCurrentBranch" class="io.github.zhangnima66.gitprism.review.ReviewCurrentBranchAction"
+                text="Show Diff from Merge Base">
+            <add-to-group group-id="Git.Branch.Backend" anchor="after" relative-to-action="Git.Ref.Diff.With.Local"/>
         </action>
         <action id="GitPrism.OpenWorktree" class="io.github.zhangnima66.gitprism.log.OpenWorktreeAction"
                 text="Open Worktree" icon="AllIcons.Actions.MenuOpen">

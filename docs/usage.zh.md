@@ -35,6 +35,15 @@ Git Prism 使用独立 ID `io.github.zhangnima66.gitprism`。请先停用 Worktr
 
 插件不会主动 fetch 或 pull。IDE 检测到仓库变化后会刷新标记，同一仓库的多个工作树共用一次查询。只有分支最新提交已包含在基准历史中才显示图标。多个仓库合并为一行时，每个仓库都须满足条件。选定的基准分支自身、远程分支、标签及无法判断的分支不显示图标。Squash 或 cherry-pick 后原提交可能不在基准历史中，所以没有图标也可能已经合入了相同代码。
 
+## 从共同祖先审查分支
+
+- 在 **Git → Log → Branches** 中双选两个本地或远程跟踪分支，右键选择 **Show Diff from Merge Base**。点 **Review feature** 会以另一条分支为基准，查看共同祖先到 `feature` 最新提交的文件变化。点另一项可审查相反方向，无需检出任一分支。
+- 审查当前分支时，在顶栏 Git 弹窗里选择另一条分支作为基准，点击 **Show Diff from Merge Base**。没有当前分支或多个根的当前分支不一致时，请在具体仓库中操作或使用 Log 双选。
+
+例如 `feature` 在 C 从 `main` 分出，后来合入了 `main` 的 E。此后 `main` 前进到 F，`feature` 前进到 I。审查 `feature` 会比较 E → I，审查 `main` 会比较 E → F。冲突解决和合入其他分支留下的最终变化都会保留。
+
+在原生 **Changes Between** 文件树中打开文件即可逐个查看 Diff。比较覆盖整个仓库，忽略 Log 路径筛选、暂存区和工作区。远程跟踪分支以本地记录为准。多个工作树共享同一仓库时只比较一次。有多个可用仓库或多个最佳共同祖先时，请在弹窗中选择。找不到共同祖先时停止比较。
+
 ## AI 生成提交信息（可选）
 
 1. 在 **Settings → Tools → Git Prism → AI Commit** 依次选择厂商、模型和思考强度。OpenAI 预设 GPT-6.3 Astra、GPT-6.2 Sol 和 GPT-6 Luna，DeepSeek 预设 Flash 和 V4 Pro。选择「跟随模型」会省略思考参数。切换模型或协议后，不支持的档位会回到「跟随模型」。

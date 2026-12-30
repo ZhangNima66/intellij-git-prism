@@ -46,6 +46,10 @@ In the branches popup and Git Log sidebar, a gray merge icon means the base alre
 
 By default, Git Prism checks the local snapshot of `origin/master`, then local `master`. It never fetches or switches to `main` automatically. In **Git 提示**, you can choose `main` or a custom branch, turn off remote preference, or [override the defaults for one project](docs/usage.md#inline-blame-and-merged-branches). Squash merges and cherry-picks can leave a branch unmarked.
 
+## Review a branch from its merge base
+
+Select two branches in **Git → Log → Branches**, right-click and choose **Show Diff from Merge Base → Review** for the branch you want to inspect. Open individual diffs in IDEA’s native file tree. To review the current branch, select the base in the toolbar’s branch popup instead. [Comparison direction and merge example](docs/usage.md#review-from-the-merge-base)
+
 ## Review multiple worktrees in one window
 
 Git Prism syncs linked worktrees reported by Git into IDEA’s **VCS Directory Mappings**. Group **Commit → Changes** by repository to see each worktree’s color, short name and branch. Open a file to review its diff.

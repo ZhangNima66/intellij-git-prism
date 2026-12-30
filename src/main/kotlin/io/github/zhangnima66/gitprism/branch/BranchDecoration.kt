@@ -15,10 +15,12 @@ import com.intellij.util.ui.tree.TreeUtil
 import com.intellij.vcs.git.branch.popup.GitBranchesPopupStepBase
 import com.intellij.vcs.git.branch.tree.GitBranchesTreeModel
 import com.intellij.vcs.git.branch.tree.GitBranchesTreeSingleRepoModel
+import com.intellij.vcs.log.ui.MainVcsLogUi
 import git4idea.GitLocalBranch
 import git4idea.ui.branch.dashboard.*
 import io.github.zhangnima66.gitprism.log.UiFeature
 import io.github.zhangnima66.gitprism.log.withRollback
+import io.github.zhangnima66.gitprism.review.installReviewMenu
 import java.awt.*
 import java.awt.geom.Ellipse2D
 import java.awt.geom.Path2D
@@ -34,9 +36,10 @@ private val dashboard = UiFeature("Git Log branch tree")
 private val branchPopup = UiFeature("Git branch popup")
 private val marker = UiFeature("merged branch marker")
 
-internal fun decorateLogBranches(project: Project, component: () -> JComponent) {
+internal fun decorateLogBranches(project: Project, ui: MainVcsLogUi) {
     dashboard.attempt {
-        val tree = UIUtil.uiTraverser(component()).filterIsInstance<BranchesTreeComponent>().firstOrNull() ?: return
+        val tree = UIUtil.uiTraverser(ui.mainComponent).filterIsInstance<BranchesTreeComponent>().firstOrNull() ?: return
+        installReviewMenu(project, ui, tree)
         project.service<MergedBranchService>().attach(tree)
     }
 }

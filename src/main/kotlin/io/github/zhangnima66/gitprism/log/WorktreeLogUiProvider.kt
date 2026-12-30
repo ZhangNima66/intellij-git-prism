@@ -38,7 +38,7 @@ class WorktreeLogUiProvider(private val project: Project) : CustomVcsLogUiFactor
         return object : VcsLogManager.VcsLogUiFactory<MainVcsLogUi> {
             override fun createLogUi(project: Project, logData: VcsLogData): MainVcsLogUi {
                 val ui = factory.createLogUi(project, logData)
-                decorateLogBranches(project) { ui.mainComponent }
+                decorateLogBranches(project, ui)
                 val column = logUi.attempt {
                     if (logData.logProviders.values.count { it.supportedVcs == GitVcs.getKey() } < 2) return ui
                     WorktreeLogColumn(ui, logData, manager.colorManager).also { it.install() }

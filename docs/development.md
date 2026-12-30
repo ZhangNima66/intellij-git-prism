@@ -47,6 +47,7 @@ Compare `verification-verdict.txt` and the three API usage lists with the previo
 | Log & Commit | Expand and collapse the root column, change selections and close one tab. Check labels, colors, file grouping and unrelated roots. / 展开和收起根列，切换筛选后关闭一个标签页。检查剩余页列宽、别名、详情配色及 Commit 文件归属，独立仓库保留原样。 |
 | Git toolbar | In each worktree window, filter Log to the other worktree, open a file from it and close all editors. At each step, check the visible branch button and click it to verify the selected repository. / 主工作区和关联工作区各开一个窗口。在每个窗口把 Log 筛到另一个工作区，打开对方文件，再关闭所有编辑器。每一步都检查顶栏按钮文字并点开弹窗，确认默认仓库始终对应本窗口。 |
 | Branches | Reopen the popup and submenu. Check native actions, tooltips, merge markers and Open Worktree targets. / 反复打开分支弹窗和子菜单，核对原生操作、提示、合并标记及 Open Worktree 目标。检查 `idea.log` 是否有重复告警或取消异常被记录。 |
+| Show Diff from Merge Base | Select two diverged branches in Log and check both Review items next to Show Files Diff. Compare the current branch from the toolbar popup. Verify that staged edits and Log path filters do not affect the native file tree. / 在 Log 双选已分叉的分支，检查 Show Files Diff 旁的两个 Review 方向，再从顶栏弹窗审查当前分支。确认暂存改动和 Log 路径筛选不影响原生文件树。 |
 
 If an enhancement is unavailable, check the native control still works and other enhancements stay usable. / 某项增强不可用时，确认对应原生控件仍可用，其他增强正常，关闭再打开没有重复按钮或残留标记。
 

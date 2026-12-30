@@ -35,6 +35,15 @@ Configure the merge base in **Git 提示**. Click **Apply** or **OK** to refresh
 
 Git Prism never fetches or pulls for these hints. Markers refresh when the IDE detects repository changes. Worktrees of the same repository share a single query. A marker requires the branch tip to be reachable from the base in every repository represented by the row. The plugin skips the selected base branch itself, remote branches, tags and unknown states. Squash merges and cherry-picks may incorporate the changes without preserving the original commits, so those branches may remain unmarked.
 
+## Review from the merge base
+
+- Select two local or remote-tracking branches in **Git → Log → Branches**, then right-click and choose **Show Diff from Merge Base**. **Review feature** compares the common ancestor with the tip of `feature`. Choose the other branch to review its changes. Neither branch needs to be checked out.
+- To review the current branch, select the base in the toolbar’s Git popup and click **Show Diff from Merge Base**. If HEAD is detached or the affected roots have different current branches, use a specific repository or select two branches in Log.
+
+Suppose `feature` forked from `main` at C and later merged E from `main`. Now `main` points to F and `feature` points to I. Reviewing `feature` compares E → I. Reviewing `main` compares E → F. The final changes include conflict resolutions and any differences introduced by other merged branches.
+
+Open files in the native **Changes Between** tree to inspect their diffs. The comparison covers the entire repository and ignores Log path filters, staged changes and working tree edits. Remote-tracking refs use their locally recorded tips. Worktrees of the same repository count once. If multiple repositories or best common ancestors qualify, choose one in the dialog. The comparison stops if no common ancestor is available.
+
 ## AI commit messages (optional)
 
 1. Open **Settings → Tools → Git Prism → AI Commit**. Select OpenAI (GPT-6.3 Astra, GPT-6.2 Sol or GPT-6 Luna) or DeepSeek (Flash or V4 Pro), then choose a model and reasoning effort. The default omits reasoning parameters. Switching models or protocols resets unsupported effort levels to the default.

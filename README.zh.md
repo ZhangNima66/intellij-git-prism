@@ -46,6 +46,10 @@
 
 默认先看本机的 `origin/master`，缺少时回退到本地 `master`，不会自动改用 `main`。在 **Git 提示** 里可以选 `main` 或自定义分支，设置是否优先使用远程分支，也可以[为当前项目单独设置基准](docs/usage.zh.md#当前行-blame-与分支合并标记)。插件不会主动拉取。Squash 或 cherry-pick 后可能没有标记。
 
+## 审查分支自共同祖先以来的改动
+
+在 **Git → Log → Branches** 中双选两个分支，右键选择 **Show Diff from Merge Base → Review 目标分支**。IDEA 会打开原生文件树，可以逐文件查看 Diff。也可以在顶部分支弹窗中选中基准分支，直接审查当前分支。[比较方向与合并示例](docs/usage.zh.md#从共同祖先审查分支)
+
 ## 在一个窗口查看多个工作树
 
 Git Prism 自动将 Git 报告的关联工作树同步到 IDEA 的 **VCS Directory Mappings**。在 **Commit → Changes** 中按仓库分组，就能按颜色、短名称和分支标签区分改动。打开文件即可查看差异。
